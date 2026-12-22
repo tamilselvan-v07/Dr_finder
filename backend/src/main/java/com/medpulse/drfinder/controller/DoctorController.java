@@ -1,0 +1,53 @@
+package com.medpulse.drfinder.controller;
+
+import com.medpulse.drfinder.dto.ApiResponse;
+import com.medpulse.drfinder.dto.doctor.DoctorApplicationRequest;
+import com.medpulse.drfinder.dto.doctor.DoctorStatusUpdateRequest;
+import com.medpulse.drfinder.model.Doctor;
+import com.medpulse.drfinder.model.DoctorApplication;
+import com.medpulse.drfinder.model.DoctorStatus;
+import com.medpulse.drfinder.service.DoctorService;
+import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+
+@RestController
+@RequestMapping("/api/v1/doctors")
+public class DoctorController {
+
+    private final DoctorService doctorService;
+
+    public DoctorController(DoctorService doctorService) {
+        this.doctorService = doctorService;
+    }
+
+    @GetMapping
+    public ApiResponse<List<Doctor>> listDoctors(
+            @RequestParam(required = false) String district,
+            @RequestParam(required = false) String department,
+            @RequestParam(required = false) DoctorStatus status) {
+        return ApiResponse.ok(doctorService.findDoctors(district, department, status));
+    }
+
+    @GetMapping("/{docCode}")
+    public ApiResponse<Doctor> getDoctor(@PathVariable String docCode) {
+        return ApiResponse.ok(doctorService.findByDocCode(docCode));
+    }
+
+    @PatchMapping("/{docCode}/status")
+    public ApiResponse<Doctor> updateStatus(
+            @PathVariable String docCode,
+            @Valid @RequestBody DoctorStatusUpdateRequest request) {
+        return ApiResponse.ok(doctorService.updateStatus(docCode, request), "Doctor status updated.");
+    }
+
+    @PostMapping("/applications")
+    public ResponseEntity<ApiResponse<DoctorApplication>> submitApplication(
+            @Valid @RequestBody DoctorApplicationRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(ApiResponse.ok(doctorService.submitApplication(request), "Application submitted for admin verification."));
+    }
+}

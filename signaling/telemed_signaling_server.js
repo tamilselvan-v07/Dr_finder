@@ -1,12 +1,12 @@
 /**
  * MedPulse TN — Realtime WebRTC WebSocket Signaling Server
- * Port: 8080 (0.0.0.0:8080)
+ * Port: 8081 (0.0.0.0:8081)
  */
 
 const { WebSocketServer } = require('ws');
 const http = require('http');
 
-const PORT = process.env.PORT || 8080;
+const PORT = process.env.PORT || 8081;
 const HOST = '0.0.0.0';
 
 // HTTP server for health check

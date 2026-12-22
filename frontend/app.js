@@ -2160,7 +2160,7 @@ const telemedSecurityGuard = {
 const telemedWebRTCAdapter = {
   state: 'INITIAL',
   env: window.MEDPULSE_ENV || 'production', // 'production', 'development', 'demo'
-  signalingServerUrl: typeof getMedPulseSignalingUrl === 'function' ? getMedPulseSignalingUrl() : (window.MEDPULSE_SIGNALING_URL || 'ws://127.0.0.1:8080'),
+  signalingServerUrl: typeof getMedPulseSignalingUrl === 'function' ? getMedPulseSignalingUrl() : (window.MEDPULSE_SIGNALING_URL || 'ws://127.0.0.1:8081'),
   ws: null,
   peerConnection: null,
   stunServers: [
@@ -2238,6 +2238,8 @@ const telemedWebRTCAdapter = {
 };
 
 /* ================= MEDPULSE SAFE API RESPONSE PARSER & BASE RESOLVER ================= */
+const API_BASE = window.MEDPULSE_API_BASE_URL || 'http://localhost:8080/api/v1';
+
 function getMedPulseSignalingUrl() {
   if (window.MEDPULSE_SIGNALING_URL) {
     return window.MEDPULSE_SIGNALING_URL;
@@ -2247,36 +2249,30 @@ function getMedPulseSignalingUrl() {
 
   if (protocol === 'file:' || !hostname || hostname === 'null') {
     const lanHost = window.MEDPULSE_DEV_LAN_IP || '127.0.0.1';
-    return `ws://${lanHost}:8080`;
+    return `ws://${lanHost}:8081`;
   }
   const wsProto = protocol === 'https:' ? 'wss:' : 'ws:';
-  return `${wsProto}//${hostname || '127.0.0.1'}:8080`;
+  return `${wsProto}//${hostname || '127.0.0.1'}:8081`;
 }
 
 function getMedPulseApiBaseUrl() {
-  if (window.MEDPULSE_API_BASE_URL) {
-    return window.MEDPULSE_API_BASE_URL.endsWith('/') ? window.MEDPULSE_API_BASE_URL : `${window.MEDPULSE_API_BASE_URL}/`;
-  }
-  const origin = window.location.origin || '';
-  const port = window.location.port || '';
-  const protocol = window.location.protocol || '';
-
-  if (protocol === 'file:' || origin === 'null' || !origin || origin.startsWith('file://')) {
-    const lanHost = window.MEDPULSE_DEV_LAN_IP || '127.0.0.1';
-    return `http://${lanHost}:8000/`;
-  }
-
-  // If running on VS Code Live Server (port 5500/5501), target local PHP backend server (port 8000/80)
-  if (port === '5500' || port === '5501' || origin.includes(':5500')) {
-    return 'http://127.0.0.1:8000/';
-  }
-  return './';
+  const normalized = (window.MEDPULSE_API_BASE_URL || API_BASE).replace(/\/+$/, '');
+  return `${normalized}/`;
 }
 
-function getMedPulseEndpoint(scriptName = 'telemedicine_api.php') {
+function getMedPulseAuthHeaders(extra = {}) {
+  const token = localStorage.getItem('medpulse_auth_token') || '';
+  const headers = { 'Content-Type': 'application/json', ...extra };
+  if (token && !token.startsWith('offline_token_')) {
+    headers['Authorization'] = `Bearer ${token}`;
+  }
+  return headers;
+}
+
+function getMedPulseEndpoint(path = 'telemedicine') {
   const base = getMedPulseApiBaseUrl();
-  if (base.endsWith('.php')) return base;
-  return `${base}${scriptName}`;
+  const cleanPath = String(path || '').replace(/^\/+/, '');
+  return `${base}${cleanPath}`;
 }
 
 async function parseApiResponse(response) {
@@ -2292,7 +2288,7 @@ async function parseApiResponse(response) {
       success: false,
       ok: false,
       error: 'EMPTY_RESPONSE',
-      message: `API returned an empty response (HTTP ${response.status}). If using Live Server, ensure local PHP server is running on port 8000.`,
+      message: `API returned an empty response (HTTP ${response.status}). Ensure the Spring Boot backend is running on http://localhost:8080.`,
       status: response.status
     };
   }
@@ -2319,9 +2315,9 @@ async function parseApiResponse(response) {
 }
 
 const teleconsultationService = {
-  mode: 'auto', // 'auto' tries telemedicine_api.php, falls back to localStorage in dev/demo
+  mode: 'auto', // 'auto' tries Spring Boot REST API, falls back to localStorage in dev/demo
   get apiEndpoint() {
-    return getMedPulseEndpoint('telemedicine_api.php');
+    return getMedPulseEndpoint('telemedicine');
   },
 
   getAuthHeader() {
@@ -2516,7 +2512,7 @@ const teleconsultationService = {
 /* ================= MEDPULSE REALTIME WEBRTC VIDEO CALL SERVICE ================= */
 const videoCallService = {
   get apiEndpoint() {
-    return getMedPulseEndpoint('telemedicine_api.php');
+    return getMedPulseEndpoint('telemedicine');
   },
 
   getAuthHeader() {
@@ -11730,14 +11726,14 @@ function renderUpcomingAppointmentReminder() {
 
 async function syncAppointmentsWithBackend() {
   try {
-    const adminSess = typeof sessionStorage !== 'undefined' ? (sessionStorage.getItem('medpulse_admin_session') || '') : '';
-    const res = await fetch('appointments_api.php?action=get_appointments', {
-      headers: adminSess ? { 'X-Admin-Session': adminSess } : {}
+    const res = await fetch(`${API_BASE}/appointments/my`, {
+      headers: getMedPulseAuthHeaders()
     });
     if (!res.ok) return;
     const data = await res.json();
-    if (data && data.success && Array.isArray(data.appointments)) {
-      const backendAppts = data.appointments;
+    const list = Array.isArray(data) ? data : (data && Array.isArray(data.data) ? data.data : (data && Array.isArray(data.appointments) ? data.appointments : null));
+    if (list) {
+      const backendAppts = list;
       const localAppts = getPatientAppointments();
 
       const mergedMap = new Map();
@@ -11803,12 +11799,12 @@ function savePatientAppointment(appointmentData) {
     renderUpcomingAppointmentReminder();
   }
 
-  fetch('appointments_api.php?action=save_appointment', {
+  fetch(`${API_BASE}/appointments`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: getMedPulseAuthHeaders(),
     body: JSON.stringify(appointmentData)
   }).then(res => res.json()).then(data => {
-    if (data && data.success) console.log('Appointment persisted to MySQL:', appointmentData.id);
+    if (data && (data.success || data.id)) console.log('Appointment persisted to MySQL via Spring Boot:', appointmentData.id);
   }).catch(e => console.log('Backend save fallback to localStorage:', e));
 
   return appointments;
@@ -12145,18 +12141,12 @@ function updateAppointmentStatus(appointmentId, newStatus) {
 
   localStorage.setItem(getUserStorageKey('medpulse_patient_appointments'), JSON.stringify(appointments));
 
-  const adminSess = typeof sessionStorage !== 'undefined' ? (sessionStorage.getItem('medpulse_admin_session') || '') : '';
-  fetch('appointments_api.php?action=update_status', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ 
-      appointmentId, 
-      newStatus, 
-      adminSession: adminSess,
-      patientPhone: apt ? apt.patientPhone : '' 
-    })
+  fetch(`${API_BASE}/appointments/${encodeURIComponent(appointmentId)}/status`, {
+    method: 'PATCH',
+    headers: getMedPulseAuthHeaders(),
+    body: JSON.stringify({ status: newStatus })
   }).then(res => res.json()).then(data => {
-    if (data && data.success) console.log('Status updated in MySQL:', appointmentId, newStatus);
+    if (data && (data.success || data.id)) console.log('Status updated in MySQL via Spring Boot:', appointmentId, newStatus);
   }).catch(e => console.log('Status update fallback to localStorage:', e));
 
   if (newStatus === 'CONFIRMED' && typeof notificationExists === 'function' && !notificationExists(appointmentId, 'APPOINTMENT_CONFIRMED')) {
@@ -12243,9 +12233,9 @@ async function requestPatientRecoveryOTP(event) {
   }
 
   try {
-    const res = await fetch('appointments_api.php?action=request_recovery_otp', {
+    const res = await fetch(`${API_BASE}/appointments/recovery-otp`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: getMedPulseAuthHeaders(),
       body: JSON.stringify({ patientPhone: cleanPhone })
     });
 
@@ -12296,9 +12286,9 @@ async function lookupPatientAppointmentsByPhone(event) {
   }
 
   try {
-    const res = await fetch('appointments_api.php?action=get_patient_appointments', {
+    const res = await fetch(`${API_BASE}/appointments/lookup`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: getMedPulseAuthHeaders(),
       body: JSON.stringify({ patientPhone: cleanPhone, otpCode: otpCode })
     });
 
@@ -12742,19 +12732,15 @@ function submitAppointmentReschedule(e) {
   localStorage.setItem(getUserStorageKey('medpulse_patient_appointments'), JSON.stringify(appointments));
 
   const targetApt = appointments[aptIndex];
-  const adminSess = typeof sessionStorage !== 'undefined' ? (sessionStorage.getItem('medpulse_admin_session') || '') : '';
-  fetch('appointments_api.php?action=reschedule_appointment', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ 
-      appointmentId: aptId, 
-      newDate, 
-      newSlot,
-      adminSession: adminSess,
-      patientPhone: targetApt ? targetApt.patientPhone : ''
+  fetch(`${API_BASE}/appointments/${encodeURIComponent(aptId)}/reschedule`, {
+    method: 'PATCH',
+    headers: getMedPulseAuthHeaders(),
+    body: JSON.stringify({
+      appointmentDate: newDate,
+      timeSlot: newSlot
     })
   }).then(res => res.json()).then(data => {
-    if (data && data.success) console.log('Reschedule persisted to MySQL:', aptId);
+    if (data && (data.success || data.id)) console.log('Reschedule persisted to MySQL via Spring Boot:', aptId);
   }).catch(e => console.log('Reschedule fallback to localStorage:', e));
 
   showAppToast(`✓ Appointment ${aptId} rescheduled successfully!`, 'success');
@@ -13264,20 +13250,19 @@ async function saveAdminDoctorRegForm(e) {
   };
 
   try {
-    await fetch('admin_api.php', {
+    await fetch(`${API_BASE}/doctors/applications`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: getMedPulseAuthHeaders(),
       body: JSON.stringify({
-        action: 'register_doctor',
-        doctor_name: name,
+        doctorName: name,
         email: email,
         phone: phone,
         district: district,
-        hpr_id: hpr,
-        medical_council_no: council,
+        hprId: hpr,
+        medicalCouncilNo: council,
         qualification: qual,
         specialization: dept,
-        employment_status: status
+        employmentStatus: status
       })
     });
   } catch(err) {}
@@ -13326,20 +13311,19 @@ async function handleDoctorRegistration(e) {
   };
 
   try {
-    await fetch('admin_api.php', {
+    await fetch(`${API_BASE}/doctors/applications`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: getMedPulseAuthHeaders(),
       body: JSON.stringify({
-        action: 'register_doctor',
-        doctor_name: name,
+        doctorName: name,
         email: email,
         phone: phone,
         district: district,
-        hpr_id: hpr,
-        medical_council_no: council,
+        hprId: hpr,
+        medicalCouncilNo: council,
         qualification: qual,
         specialization: dept,
-        employment_status: status
+        employmentStatus: status
       })
     });
   } catch(err) {}
@@ -13545,15 +13529,14 @@ async function confirmHospitalAttachment() {
   localStorage.setItem('medpulse_doctors_override', JSON.stringify(docOverrides));
 
   try {
-    await fetch('admin_api.php', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+    const numericId = parseInt(app.id.replace('APP_', ''), 10) || 1;
+    await fetch(`${API_BASE}/admin/applications/${numericId}/review`, {
+      method: 'PATCH',
+      headers: getMedPulseAuthHeaders(),
       body: JSON.stringify({
-        action: 'verify_doctor_application',
-        app_id: parseInt(app.id.replace('APP_', ''), 10) || 1,
-        hospital_name: targetHospital,
-        district: app.district,
-        doc_code: docCode
+        status: 'VERIFIED',
+        assignedHospitalId: targetHospital,
+        docCode: docCode
       })
     });
   } catch(e) {}
@@ -13584,13 +13567,13 @@ async function rejectDoctorApplicationPrompt() {
   localStorage.setItem('medpulse_doctor_apps', JSON.stringify(local));
 
   try {
-    await fetch('admin_api.php', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+    const numericId = parseInt(app.id.replace('APP_', ''), 10) || 1;
+    await fetch(`${API_BASE}/admin/applications/${numericId}/review`, {
+      method: 'PATCH',
+      headers: getMedPulseAuthHeaders(),
       body: JSON.stringify({
-        action: 'reject_doctor_application',
-        app_id: parseInt(app.id.replace('APP_', ''), 10) || 1,
-        reason: reason
+        status: 'REJECTED',
+        rejectionReason: reason
       })
     });
   } catch(e) {}
@@ -13687,18 +13670,17 @@ async function handleRoleLogin(event, targetRole) {
   }
 
   try {
-    const apiBase = typeof getMedPulseApiBaseUrl === 'function' ? getMedPulseApiBaseUrl() : 'http://127.0.0.1:8000/';
-    const response = await fetch(`${apiBase}api/v1/auth/login`, {
+    const response = await fetch(`${API_BASE}/auth/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email, password, role: targetRole, district, pin: password })
+      body: JSON.stringify({ email, password, role: targetRole.toUpperCase() })
     });
     const result = await response.json();
 
     if (result.success && result.data) {
       const user = result.data.user || { name: email, role: targetRole };
-      user.role = targetRole;
-      const token = result.data.token || 'medpulse_token_laravel_' + Math.random();
+      user.role = (user.role || targetRole).toLowerCase();
+      const token = result.data.token || '';
 
       localStorage.setItem('medpulse_user', JSON.stringify(user));
       localStorage.setItem('medpulse_auth_token', token);
@@ -13727,10 +13709,9 @@ async function handleRoleLogin(event, targetRole) {
 
 function handleRoleLogout() {
   const token = localStorage.getItem('medpulse_auth_token') || '';
-  if (token) {
+  if (token && !token.startsWith('offline_token_')) {
     try {
-      const apiBase = typeof getMedPulseApiBaseUrl === 'function' ? getMedPulseApiBaseUrl() : 'http://127.0.0.1:8000/';
-      fetch(`${apiBase}api/v1/auth/logout`, {
+      fetch(`${API_BASE}/auth/logout`, {
         method: 'POST',
         headers: { 'Authorization': `Bearer ${token}` }
       }).catch(() => {});
@@ -14121,13 +14102,11 @@ function openAddDoctorModal() {
       return;
     }
 
-    const token = localStorage.getItem('medpulse_auth_token') || '';
     try {
-      const apiBase = typeof getMedPulseApiBaseUrl === 'function' ? getMedPulseApiBaseUrl() : 'http://127.0.0.1:8000/';
-      await fetch(`${apiBase}api/v1/admin/doctors`, {
+      await fetch(`${API_BASE}/admin/doctors`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
-        body: JSON.stringify({ id, name, email, specialty, hospital, district, password: pass })
+        headers: getMedPulseAuthHeaders(),
+        body: JSON.stringify({ docCode: id, doctorName: name, email, department: specialty, hospitalName: hospital, district, password: pass })
       });
       closeAdminModal();
       showAdminToast(`✓ Doctor account ${name} created successfully with role=doctor.`);
@@ -14344,14 +14323,12 @@ function openResetPasswordInModal(accountRole, accountId) {
       return;
     }
 
-    const token = localStorage.getItem('medpulse_auth_token') || '';
     try {
-      const apiBase = typeof getMedPulseApiBaseUrl === 'function' ? getMedPulseApiBaseUrl() : 'http://127.0.0.1:8000/';
       const endpointRole = accountRole === 'doctor' ? 'doctors' : (accountRole === 'nurse' ? 'nurses' : 'admins');
-      await fetch(`${apiBase}api/v1/admin/${endpointRole}/${accountId}/reset-password`, {
+      await fetch(`${API_BASE}/admin/${endpointRole}/${encodeURIComponent(accountId)}/reset-password`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
-        body: JSON.stringify({ new_password: p1 })
+        headers: getMedPulseAuthHeaders(),
+        body: JSON.stringify({ newPassword: p1 })
       });
       closeAdminModal();
       showAdminToast(`✓ Password for ${accountId} successfully reset and hashed server-side.`);

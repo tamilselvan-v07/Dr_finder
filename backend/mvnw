@@ -1,0 +1,24 @@
+#!/bin/sh
+set -eu
+
+MAVEN_VERSION="3.9.9"
+MAVEN_ZIP_URL="https://repo.maven.apache.org/maven2/org/apache/maven/apache-maven/${MAVEN_VERSION}/apache-maven-${MAVEN_VERSION}-bin.zip"
+MAVEN_BASE="${HOME}/.m2/wrapper/dists/apache-maven-${MAVEN_VERSION}"
+MAVEN_HOME="${MAVEN_BASE}/apache-maven-${MAVEN_VERSION}"
+MAVEN_BIN="${MAVEN_HOME}/bin/mvn"
+
+if [ ! -x "${MAVEN_BIN}" ]; then
+  echo "[mvnw] Downloading Maven ${MAVEN_VERSION} from Maven Central..."
+  mkdir -p "${MAVEN_BASE}"
+  ZIP_PATH="${MAVEN_BASE}/apache-maven-${MAVEN_VERSION}-bin.zip"
+  if command -v curl >/dev/null 2>&1; then
+    curl -fsSL "${MAVEN_ZIP_URL}" -o "${ZIP_PATH}"
+  else
+    wget -q "${MAVEN_ZIP_URL}" -O "${ZIP_PATH}"
+  fi
+  unzip -q -o "${ZIP_PATH}" -d "${MAVEN_BASE}"
+  rm -f "${ZIP_PATH}"
+  chmod +x "${MAVEN_BIN}"
+fi
+
+exec "${MAVEN_BIN}" "$@"
