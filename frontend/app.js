@@ -365,11 +365,17 @@ function getRoleHomePage(role) {
   return 'index.html';
 }
 
+function getCurrentPageSlug() {
+  if (typeof window === 'undefined') return 'index';
+  const raw = (window.location.pathname || '').split('/').filter(Boolean).pop() || '';
+  return raw.toLowerCase().replace(/\.(html|php)$/i, '') || 'index';
+}
+
 function checkPrivatePageAccess() {
   if (typeof window === 'undefined') return;
-  const path = window.location.pathname.split('/').pop().toLowerCase();
-  const privatePages = ['queue.html', 'telemedicine.html', 'admin.html', 'nurse.html'];
-  if (privatePages.includes(path)) {
+  const pageSlug = getCurrentPageSlug();
+  const privatePages = ['queue', 'telemedicine', 'admin', 'nurse'];
+  if (privatePages.includes(pageSlug)) {
     const user = getCurrentUser();
     if (!user || !user.id) {
       window.location.href = 'login.html';
@@ -1707,7 +1713,7 @@ function redirectToMap(e, targetPage) {
   const distVal = districtSelect ? districtSelect.value.trim() : '';
   
   const value = searchVal || distVal;
-  const page = targetPage || (window.location.pathname.endsWith('.php') ? 'map.php' : 'map.html');
+  const page = targetPage || 'map.html';
   
   if (value) {
     window.location.href = `${page}?search=${encodeURIComponent(value)}`;
@@ -3302,8 +3308,7 @@ function renderActiveConsultationRoom(activeAppt) {
 }
 
 async function initTeleconsultationRoom() {
-  const path = window.location.pathname.split('/').pop().toLowerCase();
-  if (path !== 'teleconsultation-room.html') return;
+  if (getCurrentPageSlug() !== 'teleconsultation-room') return;
 
   const urlParams = new URLSearchParams(window.location.search);
   let callId = urlParams.get('callId');
@@ -6325,6 +6330,7 @@ function restorePatientBackupData(backupObj) {
 
   const confirmMsg = `⚠️ RESTORE PATIENT DATA CONFIRMATION\n\nThis will replace your current local health data with the following backup content:\n\n${summary}\n\nAre you sure you want to proceed with restoration?`;
 
+  if (!window.confirm(confirmMsg)) {
     return false;
   }
 
@@ -6372,6 +6378,7 @@ function restorePatientBackupData(backupObj) {
     showAppToast('❌ Restoration failed: ' + e.message);
     return false;
   }
+}
 
 function handlePatientBackupImport(event) {
   const file = event.target.files ? event.target.files[0] : null;
@@ -7099,12 +7106,16 @@ function confirmResetAllPatientData() {
 
   const prompt1 = `⚠️ STEP 1 OF 2: RESET ALL PATIENT DATA\n\nAre you sure you want to permanently remove all locally stored MedPulse patient data from this device?\n\nTotal records to be removed: ${summary.totalRecords}\n\nClick OK to proceed to final confirmation, or Cancel to abort.`;
 
+  if (!window.confirm(prompt1)) {
     return;
   }
 
   const prompt2 = `🔴 FINAL CONFIRMATION: PERMANENT DATA RESET\n\nThis will delete:\n• Health Profile\n• Appointments Local Cache\n• OPD Tokens\n• Notifications\n• Medical Vault Documents\n• Medicine Tracker Records\n• Medicine Adherence Logs\n\nAre you ABSOLUTELY SURE you want to delete all local patient data?`;
 
+  if (window.confirm(prompt2)) {
     resetAllPatientData();
+  }
+}
 
 function resetAllPatientData() {
   try {
@@ -8251,6 +8262,7 @@ function deletePatientDataSnapshot(snapshotId) {
 }
 
 function clearPatientDataSnapshotHistory() {
+  if (!window.confirm('Clear all saved recovery snapshot history from this device?')) {
     return false;
   }
   try {
@@ -8261,6 +8273,7 @@ function clearPatientDataSnapshotHistory() {
     console.error('Error clearing snapshot history:', e);
     return false;
   }
+}
 
 function getPatientSnapshotById(snapshotId) {
   const snapshots = getPatientDataSnapshots();
@@ -8367,6 +8380,7 @@ function restorePatientDataSnapshot(snapshotId) {
 
   const confirmMsg = `⚠️ RESTORE SNAPSHOT CONFIRMATION\n\nSnapshot Reason: ${snapshot.reason}\nSnapshot Date: ${new Date(snapshot.createdAt).toLocaleString()}\n\nRestoring this version will overwrite your current device data with the records in this snapshot.\n\nA pre-restore safety snapshot will be created automatically before overwriting.\n\nProceed with restoration?`;
 
+  if (!window.confirm(confirmMsg)) {
     return false;
   }
 
@@ -8454,6 +8468,7 @@ function restorePatientDataSnapshot(snapshotId) {
     showAppToast('❌ Snapshot restore failed. Current data was safely rolled back.\n\nError: ' + e.message);
     return false;
   }
+}
 
 function openPatientDataSnapshotsModal() {
   if (typeof closeSidebar === 'function') closeSidebar();
@@ -8684,6 +8699,7 @@ function savePatientAuditEntry(entry) {
 }
 
 function clearPatientAuditLog() {
+  if (!window.confirm('Clear your local activity audit log?')) {
     return false;
   }
   try {
@@ -8694,6 +8710,7 @@ function clearPatientAuditLog() {
     console.error('Error clearing audit log:', e);
     return false;
   }
+}
 
 function openPatientAuditLogModal() {
   if (typeof closeSidebar === 'function') closeSidebar();
@@ -12864,10 +12881,11 @@ function executeHPRSearch() {
 
 /* Active Drawer Item Auto-Detector */
 function highlightActiveDrawerItems() {
-  const currentPath = window.location.pathname.split('/').pop() || 'index.html';
+  const currentSlug = getCurrentPageSlug();
   document.querySelectorAll('#sidebar a').forEach(link => {
-    const href = link.getAttribute('href');
-    if (href && (href === currentPath || (currentPath === '' && href === 'index.html') || (currentPath === 'index.php' && href === 'index.php'))) {
+    const href = (link.getAttribute('href') || '').trim();
+    const hrefSlug = href.split('?')[0].split('#')[0].split('/').filter(Boolean).pop()?.toLowerCase().replace(/\.(html|php)$/i, '') || 'index';
+    if (href && !href.startsWith('#') && !href.startsWith('http') && hrefSlug === currentSlug) {
       link.classList.add('drawer-item-active');
     } else {
       link.classList.remove('drawer-item-active');
@@ -12921,8 +12939,7 @@ function handleAdminLogin(e) {
     showAuthToast(`✓ Authenticated for ${isMaster ? 'Statewide Master Admin' : district + ' District'} Desk`, 'success');
     
     setTimeout(() => {
-      const isPhp = window.location.pathname.endsWith('.php');
-      window.location.href = isPhp ? 'admin.php' : 'admin.html';
+      window.location.href = 'admin.html';
     }, 800);
   } else {
     showAuthToast(`✕ Invalid Staff PIN for ${district}. Expected format e.g. ${expectedPin || 'TN23'}.`, 'error');
@@ -12950,8 +12967,7 @@ function getAdminSession() {
 
 function logoutAdminSession() {
   sessionStorage.removeItem('medpulse_admin_session');
-  const isPhp = window.location.pathname.endsWith('.php');
-  window.location.href = isPhp ? 'login.php' : 'login.html';
+  window.location.href = 'login.html';
 }
 
 function checkAdminSession() {
@@ -13062,7 +13078,7 @@ function openHospitalDetailsModal(hospName, district, address, specialty, contac
   document.getElementById('phd-contact').textContent = targetContact;
   document.getElementById('phd-address').textContent = targetAddress;
 
-  const mapPage = window.location.pathname.endsWith('.php') ? 'map.php' : 'map.html';
+  const mapPage = 'map.html';
   document.getElementById('phd-directions-btn').href = `${mapPage}?search=${encodeURIComponent(targetName)}`;
 
   // Find & Render Assigned Doctors from DOCTORS array
@@ -13594,8 +13610,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     document.querySelectorAll('#map-btn, .map-btn').forEach(btn => {
       btn.addEventListener('click', (e) => {
-        const isPhp = window.location.pathname.endsWith('.php');
-        redirectToMap(e, isPhp ? 'map.php' : 'map.html');
+        redirectToMap(e, 'map.html');
       });
     });
 

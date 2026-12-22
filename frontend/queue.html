@@ -21,6 +21,17 @@
       <span class="text-xs text-muted font-mono tracking-widest uppercase animate-pulse">Initializing OPD Queue Tracker...</span>
     </div>
   </div>
+  <script>
+    (function() {
+      function hidePreloader() {
+        var p = document.getElementById('app-preloader');
+        if (p) { p.classList.add('fade-out'); p.style.opacity = '0'; p.style.visibility = 'hidden'; p.style.pointerEvents = 'none'; p.style.display = 'none'; }
+      }
+      document.addEventListener('DOMContentLoaded', function() { setTimeout(hidePreloader, 150); });
+      window.addEventListener('load', hidePreloader);
+      setTimeout(hidePreloader, 1500);
+    })();
+  </script>
 
   <!-- TOP HEADER NAVBAR -->
   <nav class="sticky top-0 z-40 border-b border-theme bg-card px-4 md:px-8 py-3.5 shadow-sm">
@@ -176,7 +187,7 @@
           <p class="text-[11px] font-extrabold uppercase text-emerald-400 tracking-wider mb-2">🩺 Practitioner Hub</p>
           <div class="space-y-1 text-sm font-semibold">
             <a href="doctor_register.html" class="drawer-item">👨‍⚕️ Doctor Onboarding Portal</a>
-            <a href="login.php" class="drawer-item bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 font-bold mb-1">
+            <a href="login.html" class="drawer-item bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 font-bold mb-1">
               <span>⚙️ Admin & Staff Portal</span>
             </a>
             <a href="hpr.html" class="drawer-item mt-1">About HPR Verification</a>
