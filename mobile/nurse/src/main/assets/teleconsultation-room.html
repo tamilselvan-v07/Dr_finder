@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MedPulse TN Virtual Consultation Room</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body class="min-h-screen bg-slate-950 text-slate-100 flex flex-col justify-between overflow-x-hidden">
+
+  <!-- ANTI-GRAVITY GLASSMORPHIC PRELOADER -->
+  <div id="app-preloader">
+    <div class="floating-logo flex flex-col items-center gap-3">
+      <div class="w-16 h-16 rounded-2xl bg-emerald-500/20 border-2 border-emerald-500/40 flex items-center justify-center font-extrabold text-emerald-400 text-2xl shadow-2xl">
+        <i class="fa-solid fa-video animate-pulse"></i>
+      </div>
+      <span class="text-xl font-extrabold text-white tracking-tight">MedPulse<span class="text-emerald-400">.Room</span></span>
+      <span class="text-xs text-slate-400 font-mono tracking-widest uppercase animate-pulse">Securing WebRTC Encrypted Channel...</span>
+    </div>
+  </div>
+
+  <!-- TOP CONSULTATION ROOM BAR -->
+  <header class="h-16 bg-slate-900/90 border-b border-slate-800 backdrop-blur-md px-4 md:px-8 flex items-center justify-between z-30 shrink-0">
+    <div class="flex items-center gap-3">
+      <a href="telemedicine.html" class="p-2 rounded-xl bg-slate-800 text-slate-300 hover:text-white hover:bg-slate-700 transition-colors text-xs font-bold flex items-center gap-1.5">
+        <i class="fa-solid fa-arrow-left"></i>
+        <span class="hidden sm:inline">Exit Room</span>
+      </a>
+      <div class="h-5 w-px bg-slate-800 hidden sm:block"></div>
+      <div>
+        <div class="flex items-center gap-2">
+          <h1 id="room-doc-name" class="font-extrabold text-sm md:text-base text-white tracking-tight">Dr. Tamilselvan V</h1>
+          <span class="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 text-[10px] font-extrabold border border-emerald-500/30 flex items-center gap-1">
+            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping"></span>
+            LIVE CONSULTATION
+          </span>
+        </div>
+        <p id="room-doc-specialty" class="text-[11px] text-slate-400">Cardiology & Hypertension · Rajiv Gandhi Govt General Hospital</p>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-3">
+      <div class="hidden md:flex flex-col text-right">
+        <span id="room-session-id" class="text-[10px] font-mono text-slate-400">SESSION: #MP-ROOM-89412</span>
+        <span id="room-timer" class="text-xs font-mono font-bold text-emerald-400">00:04:12</span>
+      </div>
+      <button onclick="endTeleconsultationSession()" class="px-3.5 py-1.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-extrabold shadow-lg transition-all flex items-center gap-1.5">
+        <i class="fa-solid fa-phone-slash"></i>
+        <span>End Call</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- MAIN CONSULTATION SCREEN SPLIT VIEW -->
+  <main class="flex-grow p-4 md:p-6 max-w-7xl mx-auto w-full grid grid-cols-1 lg:grid-cols-12 gap-6 box-sizing-border">
+
+    <!-- LEFT COLUMN: APPOINTMENT DETAILS & NEXT CALL (lg:col-span-3) -->
+    <div class="lg:col-span-3 flex flex-col gap-4">
+      
+      <!-- APPOINTMENT DETAILS PANEL -->
+      <div id="appointment-panel" class="bg-slate-900 border border-slate-800 rounded-3xl p-5 shadow-2xl space-y-4">
+        <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+          <span class="text-xs font-extrabold text-emerald-400 uppercase tracking-wider flex items-center gap-1.5">
+            <i class="fa-solid fa-calendar-check"></i> Appointment Details
+          </span>
+          <span id="panel-status-badge" class="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 text-[10px] font-extrabold border border-emerald-500/30 uppercase">
+            CONFIRMED
+          </span>
+        </div>
+
+        <!-- DOCTOR DETAILS -->
+        <div class="flex items-center gap-3">
+          <div class="w-12 h-12 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400 text-xl font-bold">
+            🩺
+          </div>
+          <div class="overflow-hidden">
+            <h3 id="panel-doc-name" class="font-extrabold text-sm text-white truncate">Dr. Tamilselvan V</h3>
+            <p id="panel-doc-spec" class="text-xs text-slate-400 truncate">MD Gen Medicine · General Medicine</p>
+            <p id="panel-doc-hosp" class="text-[11px] text-slate-500 truncate mt-0.5">RGGGH Chennai</p>
+          </div>
+        </div>
+
+        <!-- APPOINTMENT METADATA -->
+        <div class="space-y-2 border-t border-slate-800 pt-3 text-xs text-slate-300">
+          <div class="flex justify-between items-center">
+            <span class="text-slate-500 font-bold">Appointment ID:</span>
+            <span id="panel-appt-id" class="font-mono font-bold text-emerald-400 text-[11px]">TELE-1034</span>
+          </div>
+          <div class="flex justify-between items-center">
+            <span class="text-slate-500 font-bold">Date & Time:</span>
+            <span id="panel-datetime" class="font-bold text-white text-[11px]">2026-08-25 · 10:00 AM</span>
+          </div>
+          <div class="flex justify-between items-center">
+            <span class="text-slate-500 font-bold">Patient Name:</span>
+            <span id="panel-patient-name" class="font-bold text-slate-200">Patient</span>
+          </div>
+        </div>
+
+        <div class="pt-2 grid grid-cols-2 gap-2">
+          <a href="telemedicine.html" class="bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold py-2 rounded-xl border border-slate-700 flex items-center justify-center gap-1.5 transition-all">
+            <i class="fa-solid fa-list"></i> Appointments
+          </a>
+          <button id="btn-panel-call" onclick="initiatePatientPhoneCall()" class="bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-extrabold text-xs py-2 rounded-xl flex items-center justify-center gap-1.5 transition-all shadow-md">
+            <i class="fa-solid fa-phone"></i> Call Doctor
+          </button>
+        </div>
+      </div>
+
+      <!-- NEXT CALL CARD WIDGET -->
+      <div id="next-call-card" class="bg-slate-900 border border-slate-800 rounded-3xl p-4 shadow-xl space-y-3">
+        <!-- Populated dynamically by app.js getNextTeleconsultation() -->
+      </div>
+
+    </div>
+
+    <!-- CENTER COLUMN: WEBRTC VIDEO CONTAINER & CONTROLS (lg:col-span-5) -->
+    <div class="lg:col-span-5 flex flex-col justify-between gap-4">
+      
+      <!-- CALL STATUS BANNER -->
+      <div id="webrtc-call-status" class="bg-blue-500/10 border border-blue-500/30 text-blue-400 px-4 py-2 rounded-2xl text-xs font-bold flex items-center justify-between shadow-md">
+        <span>● Initializing WebRTC Encrypted Gateway...</span>
+        <span class="text-[10px] font-mono opacity-75">STUN / TURN Active</span>
+      </div>
+
+      <!-- MAIN DOCTOR VIDEO SCREEN AREA -->
+      <div class="relative bg-slate-900 border border-slate-800 rounded-3xl overflow-hidden min-h-[380px] md:min-h-[460px] flex items-center justify-center shadow-2xl group">
+        
+        <!-- DOCTOR VIDEO STREAM / SIMULATED WEBRTC FEED -->
+        <div id="doctor-video-feed" class="w-full h-full absolute inset-0 flex flex-col items-center justify-center bg-gradient-to-b from-slate-900 via-slate-900 to-slate-950 p-6 text-center">
+          <div class="relative mb-4">
+            <div class="w-28 h-28 md:w-36 md:h-36 rounded-full bg-emerald-500/10 border-4 border-emerald-500/30 flex items-center justify-center text-4xl md:text-5xl font-extrabold text-emerald-400 shadow-2xl">
+              🩺
+            </div>
+            <span class="absolute bottom-2 right-2 w-6 h-6 rounded-full bg-emerald-500 border-2 border-slate-900 flex items-center justify-center text-[10px] text-slate-950 font-black">
+              ✓
+            </span>
+          </div>
+          <h2 id="feed-doc-name" class="font-extrabold text-xl md:text-2xl text-white">Dr. Tamilselvan V</h2>
+          <p id="feed-doc-qual" class="text-xs md:text-sm text-slate-400 mt-1">MD Gen Medicine · RGGGH Chennai</p>
+          <div class="mt-3 px-3 py-1 rounded-full bg-slate-800/80 border border-slate-700 text-emerald-400 text-xs font-mono font-bold flex items-center gap-2">
+            <i class="fa-solid fa-signal text-emerald-400 animate-pulse"></i>
+            <span>Encrypted WebRTC Audio/Video Stream Active</span>
+          </div>
+        </div>
+
+        <!-- PATIENT PIP (PICTURE-IN-PICTURE) MINI CAMERA PREVIEW -->
+        <div class="absolute bottom-4 right-4 w-32 md:w-44 aspect-video bg-slate-950 border-2 border-slate-700 rounded-2xl overflow-hidden shadow-2xl z-20 flex items-center justify-center">
+          <video id="local-video" class="w-full h-full object-cover hidden" autoplay muted></video>
+          <div id="local-avatar-fallback" class="flex flex-col items-center justify-center text-center p-2">
+            <div class="w-9 h-9 rounded-full bg-blue-500/20 text-blue-400 border border-blue-500/40 flex items-center justify-center font-bold text-xs mb-1">
+              U
+            </div>
+            <span id="room-patient-name" class="text-[10px] font-bold text-slate-300 truncate max-w-[100px]">You (Patient)</span>
+          </div>
+        </div>
+
+        <!-- FLOATING VIDEO CONTROLS BAR -->
+        <div class="absolute bottom-4 left-1/2 transform -translate-x-1/2 bg-slate-900/90 border border-slate-700/80 backdrop-blur-md px-5 py-2.5 rounded-full flex items-center gap-4 z-20 shadow-2xl">
+          <button id="btn-mic" onclick="toggleMic()" title="Mute / Unmute Microphone" class="w-10 h-10 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-200 flex items-center justify-center text-base transition-all">
+            <i class="fa-solid fa-microphone"></i>
+          </button>
+          <button id="btn-cam" onclick="toggleCamera()" title="Camera On / Off" class="w-10 h-10 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-200 flex items-center justify-center text-base transition-all">
+            <i class="fa-solid fa-video"></i>
+          </button>
+          <button id="btn-screen" onclick="toggleScreenShare()" title="Share Screen" class="w-10 h-10 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-200 flex items-center justify-center text-base transition-all">
+            <i class="fa-solid fa-desktop"></i>
+          </button>
+          <button id="btn-phone-call" onclick="initiatePatientPhoneCall()" title="Call Doctor via Telephone" class="w-10 h-10 rounded-full bg-emerald-500 hover:bg-emerald-600 text-slate-950 flex items-center justify-center text-base transition-all font-bold shadow-lg">
+            <i class="fa-solid fa-phone"></i>
+          </button>
+          <button onclick="endTeleconsultationSession()" title="End Consultation Call" class="w-10 h-10 rounded-full bg-red-600 hover:bg-red-700 text-white flex items-center justify-center text-base transition-all shadow-lg shadow-red-600/40">
+            <i class="fa-solid fa-phone-slash"></i>
+          </button>
+        </div>
+
+      </div>
+
+    </div>
+
+    <!-- RIGHT COLUMN: SIDE PANEL (TABS: CHAT | DIGITAL PRESCRIPTION) (lg:col-span-4) -->
+    <div class="lg:col-span-4 bg-slate-900 border border-slate-800 rounded-3xl p-5 shadow-2xl flex flex-col justify-between h-[520px] lg:h-auto">
+      
+      <!-- PANEL TABS -->
+      <div class="flex items-center border-b border-slate-800 pb-3 mb-4 gap-2">
+        <button id="tab-btn-chat" onclick="switchRoomTab('chat')" class="flex-1 py-2 rounded-xl text-xs font-extrabold transition-all bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 flex items-center justify-center gap-1.5">
+          <i class="fa-solid fa-comments"></i>
+          <span>Live Chat</span>
+        </button>
+        <button id="tab-btn-rx" onclick="switchRoomTab('rx')" class="flex-1 py-2 rounded-xl text-xs font-bold transition-all text-slate-400 hover:text-slate-200 hover:bg-slate-800 flex items-center justify-center gap-1.5">
+          <i class="fa-solid fa-file-prescription"></i>
+          <span>Prescription</span>
+        </button>
+      </div>
+
+      <!-- TAB 1: LIVE CONSULTATION CHAT -->
+      <div id="room-tab-chat" class="flex-grow flex flex-col justify-between overflow-hidden">
+        <!-- MESSAGES FEED -->
+        <div id="room-chat-feed" class="flex-grow overflow-y-auto space-y-3 pr-1 text-xs">
+          <!-- Populated dynamically by app.js -->
+        </div>
+
+        <!-- INPUT BOX -->
+        <form onsubmit="sendRoomChatMessage(event)" class="mt-4 pt-3 border-t border-slate-800 flex items-center gap-2">
+          <input type="text" id="room-chat-input" required class="flex-grow bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500" placeholder="Type message to doctor...">
+          <button type="submit" class="w-10 h-10 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-slate-950 flex items-center justify-center font-bold shrink-0 transition-all">
+            <i class="fa-solid fa-paper-plane"></i>
+          </button>
+        </form>
+      </div>
+
+      <!-- TAB 2: DIGITAL PRESCRIPTION -->
+      <div id="room-tab-rx" class="hidden flex-grow flex flex-col justify-between overflow-y-auto space-y-4 text-xs">
+        <div class="bg-slate-950 p-4 rounded-2xl border border-slate-800 space-y-3">
+          <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+            <span class="font-extrabold text-emerald-400">MedPulse ePrescription</span>
+            <span class="text-[10px] text-slate-400 font-mono">STATUS: DRAFT</span>
+          </div>
+
+          <div>
+            <label class="block text-slate-400 font-bold text-[10px] uppercase mb-1">Diagnosis & Clinical Notes</label>
+            <textarea id="rx-diagnosis" rows="2" class="w-full bg-slate-900 border border-slate-800 rounded-xl p-2.5 text-xs text-white focus:outline-none focus:border-emerald-500" placeholder="e.g. Mild Hypertension, advice low sodium diet.">Acute Upper Respiratory Symptoms & Mild Fever. Advised hydration & rest.</textarea>
+          </div>
+
+          <div>
+            <label class="block text-slate-400 font-bold text-[10px] uppercase mb-1">Prescribed Medicines</label>
+            <ul id="rx-meds-list" class="space-y-1.5 font-mono text-[11px] text-slate-200">
+              <li class="p-2 rounded-lg bg-slate-900 border border-slate-800 flex items-center justify-between">
+                <span>Tab. Paracetamol 650mg</span>
+                <span class="text-emerald-400 font-bold">1-0-1 (3 Days)</span>
+              </li>
+              <li class="p-2 rounded-lg bg-slate-900 border border-slate-800 flex items-center justify-between">
+                <span>Tab. Cetirizine 10mg</span>
+                <span class="text-emerald-400 font-bold">0-0-1 (5 Days)</span>
+              </li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="space-y-2">
+          <button onclick="saveRoomPrescription()" class="w-full py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-extrabold text-xs transition-all shadow-md flex items-center justify-center gap-2">
+            <i class="fa-solid fa-save"></i>
+            <span>Save Digital Prescription</span>
+          </button>
+          <button onclick="showAppToast('✓ Prescription downloaded successfully!');" class="w-full py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs transition-all border border-slate-700 flex items-center justify-center gap-2">
+            <i class="fa-solid fa-download"></i>
+            <span>Print / Download PDF</span>
+          </button>
+        </div>
+      </div>
+
+    </div>
+
+  </main>
+
+  <!-- FOOTER -->
+  <footer class="py-3 px-6 bg-slate-900/60 border-t border-slate-800 text-center text-[11px] text-slate-400 shrink-0">
+    <p>MedPulse TN Encrypted Teleconsultation Room · Session ID #MP-ROOM-89412</p>
+  </footer>
+
+  <!-- PATIENT MOBILE OTP VERIFICATION MODAL -->
+  <div id="patient-otp-modal" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4">
+    <div class="bg-slate-900 border border-slate-800 rounded-3xl p-6 md:p-8 max-w-md w-full shadow-2xl space-y-5">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+        <div class="flex items-center gap-2.5">
+          <div class="w-10 h-10 rounded-xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400 font-bold text-lg">
+            <i class="fa-solid fa-mobile-screen-button"></i>
+          </div>
+          <div>
+            <h3 class="font-extrabold text-white text-base">Verify Mobile Number</h3>
+            <p class="text-[11px] text-slate-400">Required for Telephone Consultation</p>
+          </div>
+        </div>
+        <button onclick="closePatientOtpModal()" class="text-slate-400 hover:text-white text-lg"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+
+      <!-- STEP 1: MOBILE NUMBER ENTRY -->
+      <div id="otp-step-1" class="space-y-4">
+        <div>
+          <label class="block text-xs font-bold text-slate-400 uppercase mb-1">Enter 10-Digit Mobile Number *</label>
+          <div class="flex items-center gap-2">
+            <span class="px-3 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-xs font-bold text-slate-400">+91</span>
+            <input type="tel" id="otp-mobile-input" maxlength="10" placeholder="6381144959" class="flex-grow bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500">
+          </div>
+        </div>
+        <button onclick="requestPatientOtp()" class="w-full bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-extrabold text-xs py-3 rounded-xl transition-all shadow-lg flex items-center justify-center gap-2">
+          <i class="fa-solid fa-paper-plane"></i> Send Verification OTP
+        </button>
+      </div>
+
+      <!-- STEP 2: OTP INPUT -->
+      <div id="otp-step-2" class="hidden space-y-4">
+        <div class="p-3 bg-emerald-500/10 border border-emerald-500/30 rounded-2xl text-xs text-emerald-400 font-medium">
+          OTP sent to <span id="otp-sent-masked-mobile" class="font-mono font-bold">+91 ******4959</span>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-400 uppercase mb-1">Enter 6-Digit OTP *</label>
+          <input type="text" id="otp-code-input" maxlength="6" placeholder="123456" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-center font-mono font-bold tracking-widest text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500 text-base">
+        </div>
+        <button onclick="submitPatientOtpVerification()" class="w-full bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-extrabold text-xs py-3 rounded-xl transition-all shadow-lg flex items-center justify-center gap-2">
+          <i class="fa-solid fa-shield-halved"></i> Verify & Authorize Phone
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script src="./app.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', function() {
+      if (typeof initTeleconsultationRoom === 'function') {
+        initTeleconsultationRoom();
+      }
+    });
+  </script>
+</body>
+</html>

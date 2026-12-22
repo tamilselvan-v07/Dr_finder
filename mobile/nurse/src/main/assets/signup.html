@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Create Account – MedPulse TN Patient Portal</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body class="min-h-screen flex flex-col justify-between bg-card text-main antialiased">
+
+  <!-- AUTO-REDIRECT GUARD IF ALREADY LOGGED IN -->
+  <script>
+    (function() {
+      var user = JSON.parse(localStorage.getItem('medpulse_current_user') || 'null');
+      if (user && user.id) {
+        window.location.href = 'index.html';
+      }
+    })();
+  </script>
+
+  <!-- TOP HEADER BRAND BAR -->
+  <header class="h-[72px] border-b border-theme bg-card/95 backdrop-blur-md px-4 md:px-8 flex items-center justify-between shadow-sm">
+    <div class="page-container flex items-center justify-between w-full">
+      <a href="index.html" class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center font-extrabold text-emerald-400 text-xl shadow-sm">
+          M
+        </div>
+        <div class="flex flex-col">
+          <div class="flex items-center gap-2">
+            <span class="text-xl font-extrabold tracking-tight text-main">MedPulse<span class="text-emerald-400">.TN</span></span>
+            <span class="text-[10px] bg-emerald-500/10 text-emerald-400 px-2.5 py-0.5 rounded-full font-bold border border-emerald-500/20 uppercase tracking-wider">Statewide Portal</span>
+          </div>
+          <span class="text-[11px] text-muted hidden sm:inline-block">Real-Time Outpatient Infrastructure</span>
+        </div>
+      </a>
+
+      <a href="login.html" class="px-4 py-2 rounded-xl bg-card border border-theme hover:border-emerald-500/40 text-main text-xs font-extrabold transition-all">
+        Log In
+      </a>
+    </div>
+  </header>
+
+  <!-- MAIN SIGNUP CONTAINER -->
+  <main class="flex-1 flex items-center justify-center py-12 px-4">
+    <div class="w-full max-w-md bg-card/80 border border-theme/80 rounded-3xl p-8 shadow-2xl backdrop-blur-md space-y-6">
+      
+      <!-- HEADER ICON & TITLE -->
+      <div class="text-center space-y-2">
+        <div class="w-14 h-14 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 flex items-center justify-center mx-auto text-2xl font-bold shadow-inner mb-3">
+          <i class="fa-solid fa-user-plus"></i>
+        </div>
+        <h1 class="text-2xl font-extrabold text-main tracking-tight">Create Patient Account</h1>
+        <p class="text-xs text-muted">Register your private MedPulse user account to manage isolated health records.</p>
+      </div>
+
+      <!-- ERROR ALERT CONTAINER -->
+      <div id="signup-error-alert" class="hidden p-3.5 rounded-2xl bg-red-500/15 border border-red-500/30 text-red-400 text-xs font-bold text-center"></div>
+
+      <!-- SIGNUP FORM -->
+      <form id="signup-form" class="space-y-4" onsubmit="handleSignupSubmit(event)">
+        <div class="space-y-1.5">
+          <label class="text-xs font-bold text-main block">Full Name</label>
+          <div class="relative">
+            <i class="fa-solid fa-user absolute left-3.5 top-3.5 text-muted text-xs"></i>
+            <input type="text" id="signup-name" required placeholder="John Doe" class="w-full pl-10 pr-4 py-2.5 rounded-xl bg-input border border-theme text-main text-xs focus:outline-none focus:border-emerald-500 transition-colors" />
+          </div>
+        </div>
+
+        <div class="space-y-1.5">
+          <label class="text-xs font-bold text-main block">Email Address</label>
+          <div class="relative">
+            <i class="fa-solid fa-envelope absolute left-3.5 top-3.5 text-muted text-xs"></i>
+            <input type="email" id="signup-email" required placeholder="user@example.com" class="w-full pl-10 pr-4 py-2.5 rounded-xl bg-input border border-theme text-main text-xs focus:outline-none focus:border-emerald-500 transition-colors" />
+          </div>
+        </div>
+
+        <div class="space-y-1.5">
+          <label class="text-xs font-bold text-main block">Password</label>
+          <div class="relative">
+            <i class="fa-solid fa-lock absolute left-3.5 top-3.5 text-muted text-xs"></i>
+            <input type="password" id="signup-password" required minlength="6" placeholder="At least 6 characters" class="w-full pl-10 pr-4 py-2.5 rounded-xl bg-input border border-theme text-main text-xs focus:outline-none focus:border-emerald-500 transition-colors" />
+          </div>
+        </div>
+
+        <div class="space-y-1.5">
+          <label class="text-xs font-bold text-main block">Confirm Password</label>
+          <div class="relative">
+            <i class="fa-solid fa-lock absolute left-3.5 top-3.5 text-muted text-xs"></i>
+            <input type="password" id="signup-confirm-password" required minlength="6" placeholder="Re-enter password" class="w-full pl-10 pr-4 py-2.5 rounded-xl bg-input border border-theme text-main text-xs focus:outline-none focus:border-emerald-500 transition-colors" />
+          </div>
+        </div>
+
+        <button type="submit" class="w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-extrabold text-sm transition-all shadow-lg shadow-emerald-500/20 flex items-center justify-center gap-2 mt-2">
+          <i class="fa-solid fa-check-circle"></i>
+          <span>Create My Account</span>
+        </button>
+      </form>
+
+      <!-- SECURITY NOTICE -->
+      <div class="p-3.5 rounded-2xl bg-input/40 border border-theme/40 text-[11px] text-muted text-center space-y-1">
+        <p class="font-bold text-main">🛡️ User Data Security Guarantee</p>
+        <p>Your saved appointments, vault documents, and health profile belong solely to your account.</p>
+      </div>
+
+      <!-- FOOTER LINK -->
+      <div class="text-center text-xs text-muted pt-2 border-t border-theme/40">
+        Already have an account? 
+        <a href="login.html" class="text-emerald-400 font-extrabold hover:underline ml-1">Log In</a>
+      </div>
+
+    </div>
+  </main>
+
+  <!-- FOOTER -->
+  <footer class="border-t border-theme/60 py-6 text-center text-xs text-muted">
+    <p>MedPulse TN — Real-Time Outpatient Infrastructure · DPDPA 2023 Compliant</p>
+  </footer>
+
+  <script src="./app.js"></script>
+  <script>
+    function handleSignupSubmit(e) {
+      e.preventDefault();
+      const name = document.getElementById('signup-name').value.trim();
+      const email = document.getElementById('signup-email').value.trim();
+      const password = document.getElementById('signup-password').value;
+      const confirmPassword = document.getElementById('signup-confirm-password').value;
+      const alertBox = document.getElementById('signup-error-alert');
+
+      if (!name || !email || !password || !confirmPassword) {
+        alertBox.textContent = 'Please fill in all fields.';
+        alertBox.classList.remove('hidden');
+        return;
+      }
+
+      if (password !== confirmPassword) {
+        alertBox.textContent = 'Passwords do not match.';
+        alertBox.classList.remove('hidden');
+        return;
+      }
+
+      if (password.length < 6) {
+        alertBox.textContent = 'Password must be at least 6 characters long.';
+        alertBox.classList.remove('hidden');
+        return;
+      }
+
+      if (typeof registerUser === 'function') {
+        const res = registerUser(name, email, password);
+        if (res.success) {
+          window.location.href = 'index.html';
+        } else {
+          alertBox.textContent = res.message || 'Registration failed. Email may already be in use.';
+          alertBox.classList.remove('hidden');
+        }
+      } else {
+        alertBox.textContent = 'System error: Registration engine not loaded.';
+        alertBox.classList.remove('hidden');
+      }
+    }
+  </script>
+</body>
+</html>

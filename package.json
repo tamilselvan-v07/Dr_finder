@@ -1,0 +1,12 @@
+{
+  "name": "medpulse-tn-signaling",
+  "version": "1.0.0",
+  "description": "MedPulse TN Realtime WebRTC WebSocket Signaling Server",
+  "main": "telemed_signaling_server.js",
+  "scripts": {
+    "start": "node telemed_signaling_server.js"
+  },
+  "dependencies": {
+    "ws": "^8.21.3"
+  }
+}

@@ -3,227 +3,176 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>District Staff Authentication Gateway – MedPulse TN</title>
+  <title>Sign In – MedPulse TN Teleconsultation Network</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
-  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="./styles.css" />
 </head>
-<body class="min-h-screen flex flex-col justify-between">
+<body class="min-h-screen flex flex-col justify-between bg-card text-main antialiased">
 
-  <!-- ANTI-GRAVITY GLASSMORPHIC PRELOADER -->
-  <div id="app-preloader">
-    <div class="floating-logo flex flex-col items-center gap-3 text-center">
-      <div class="w-16 h-16 rounded-2xl bg-emerald-500/20 border-2 border-emerald-500/40 flex items-center justify-center text-emerald-400 shadow-2xl text-2xl font-bold">
-        <i class="fa-solid fa-user-shield"></i>
-      </div>
-      <span class="text-xl font-extrabold text-main tracking-tight">MedPulse<span class="text-emerald-400">.Auth</span></span>
-      <span class="text-xs text-muted font-mono tracking-widest uppercase animate-pulse">Initializing Staff Authentication...</span>
-    </div>
-  </div>
+  <script src="./app.js"></script>
 
-  <!-- TOP HEADER NAVBAR -->
-  <nav class="sticky top-0 z-40 border-b border-theme bg-card px-4 md:px-8 py-3.5 shadow-sm">
-    <div class="max-w-7xl mx-auto flex items-center justify-between">
-      
-      <a href="index.html" class="flex items-center gap-2.5">
-        <div class="w-9 h-9 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center font-extrabold text-emerald-400 text-lg">
-          <i class="fa-solid fa-key"></i>
+  <!-- AUTO-REDIRECT GUARD & MODE PARSER -->
+  <script>
+    (function() {
+      const urlParams = new URLSearchParams(window.location.search);
+      const reqMode = (urlParams.get('mode') || '').toLowerCase();
+      const user = typeof getCurrentUser === 'function' ? getCurrentUser() : null;
+
+      if (reqMode && user && user.id) {
+        const userRole = (user.role || 'patient').toLowerCase();
+        if (userRole !== reqMode) {
+          // Clear stale client identity when explicitly switching mode
+          localStorage.removeItem('medpulse_current_user');
+          return;
+        }
+      }
+
+      if (user && user.id && user.role) {
+        const targetPage = typeof getRoleHomePage === 'function' ? getRoleHomePage(user.role) : 'index.html';
+        window.location.href = targetPage;
+      }
+    })();
+  </script>
+
+  <!-- TOP HEADER BRAND BAR -->
+  <header class="h-[72px] border-b border-theme bg-card/95 backdrop-blur-md px-4 md:px-8 flex items-center justify-between shadow-sm">
+    <div class="page-container flex items-center justify-between w-full">
+      <a href="index.html" class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center font-extrabold text-emerald-400 text-xl shadow-sm">
+          M
         </div>
-        <div>
-          <span class="text-lg font-extrabold tracking-tight text-main">MedPulse<span class="text-emerald-400">.Auth</span></span>
-          <span class="text-[10px] bg-emerald-500/10 text-emerald-400 px-2 py-0.5 rounded-full font-bold ml-1.5 border border-emerald-500/20">STAFF DESK GATEWAY</span>
+        <div class="flex flex-col">
+          <div class="flex items-center gap-2">
+            <span class="text-xl font-extrabold tracking-tight text-main">MedPulse<span class="text-emerald-400">.TN</span></span>
+            <span class="text-[10px] bg-emerald-500/10 text-emerald-400 px-2.5 py-0.5 rounded-full font-bold border border-emerald-500/20 uppercase tracking-wider">Statewide Portal</span>
+          </div>
+          <span class="text-[11px] text-muted hidden sm:inline-block">Real-Time Outpatient Infrastructure</span>
         </div>
       </a>
 
-      <div class="flex items-center gap-2.5">
-        <a href="index.html" title="Return to Index" class="hidden sm:flex items-center gap-1.5 text-xs text-muted hover:text-emerald-400 font-semibold px-3 py-2 rounded-xl border border-theme bg-input transition-all">
-          ← Back to Public Portal
-        </a>
-
-        <button onclick="toggleTheme()" title="Toggle Light/Dark Theme" class="w-9 h-9 icon-btn-reactive text-sm flex items-center justify-center">
-          <span class="theme-icon-symbol"><i class="fa-solid fa-moon"></i></span>
-        </button>
-
-        <button onclick="openSidebar()" title="Open Menu Drawer" class="w-9 h-9 icon-btn-reactive text-sm flex items-center justify-center">
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/>
-          </svg>
-        </button>
-      </div>
+      <a href="signup.html" class="px-4 py-2 rounded-xl bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 hover:bg-emerald-500/20 text-xs font-extrabold transition-all">
+        Create Account
+      </a>
     </div>
-  </nav>
+  </header>
 
-  <!-- RIGHT SLIDING SIDEBAR DRAWER (☰) -->
-  <div id="sidebar-overlay" onclick="closeSidebar()" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-[9990] hidden transition-opacity duration-300"></div>
-
-  <aside id="sidebar" class="fixed top-0 right-0 h-full w-80 max-w-[85vw] bg-card border-l border-theme z-[9999] transform translate-x-full transition-transform duration-300 p-6 flex flex-col justify-between shadow-2xl overflow-y-auto">
-    <div>
-      <div class="flex items-center justify-between border-b border-theme pb-4 mb-6">
-        <h3 class="font-extrabold text-base text-main tracking-tight">MedPulse TN Menu</h3>
-        <button onclick="closeSidebar()" class="p-1 rounded-lg text-muted hover:text-main">
-          <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
-        </button>
-      </div>
-
-      <div class="space-y-6">
-        <!-- DISCOVER -->
-        <div>
-          <p class="text-[11px] font-extrabold uppercase text-emerald-400 tracking-wider mb-2">🌐 Discover</p>
-          <div class="space-y-1 text-sm font-semibold">
-            <a href="index.html" onclick="closeSidebar()" class="drawer-item">Home</a>
-            <a href="doctors.html" class="drawer-item">Doctor Directory</a>
-            <a href="map.html" class="drawer-item">Live Map 🟢</a>
-            <a href="bloodbank.html" class="drawer-item">Blood Bank Stock</a>
-          </div>
-        </div>
-
-        <!-- PATIENT SERVICES -->
-        <div>
-          <p class="text-[11px] font-extrabold uppercase text-emerald-400 tracking-wider mb-2">⚡ Patient Services</p>
-          <div class="space-y-1 text-sm font-semibold">
-            <a href="queue.html" class="drawer-item">Live OPD Queue Status</a>
-            <a href="telemedicine.html" class="drawer-item">Telemedicine Portal</a>
-          </div>
-        </div>
-
-        <!-- PRACTITIONER HUB -->
-        <div>
-          <p class="text-[11px] font-extrabold uppercase text-emerald-400 tracking-wider mb-2">🩺 Practitioner Hub</p>
-          <div class="space-y-1 text-sm font-semibold">
-            <a href="doctor_register.html" class="drawer-item">👨‍⚕️ Doctor Onboarding Portal</a>
-            <a href="login.html" class="drawer-item drawer-item-active">⚙️ Admin & Staff Portal</a>
-            <a href="hpr.html" class="drawer-item mt-1">About HPR Verification</a>
-          </div>
-        </div>
-      </div>
-    </div>
-  </aside>
-
-  <!-- LOGIN MAIN CONTAINER -->
-  <main class="flex-grow flex items-center justify-center px-4 py-12">
-    <div class="w-full max-w-md">
+  <!-- MAIN LOGIN CONTAINER -->
+  <main class="flex-1 flex items-center justify-center py-12 px-4">
+    <div class="w-full max-w-md bg-card/80 border border-theme/80 rounded-3xl p-8 shadow-2xl backdrop-blur-md space-y-6">
       
-      <!-- AUTHENTICATION CARD FORM -->
-      <div class="bg-card border border-theme rounded-3xl p-8 shadow-2xl relative overflow-hidden anti-gravity-card">
-        
-        <div class="text-center mb-8">
-          <div class="w-14 h-14 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400 text-2xl mx-auto mb-3 shadow-lg">
-            <i class="fa-solid fa-user-gear"></i>
-          </div>
-          <h1 class="text-2xl font-extrabold text-main">District Staff Authentication</h1>
-          <p class="text-xs text-muted mt-1.5">Select your assigned district & enter staff PIN to access your regional control desk</p>
+      <!-- HEADER ICON & TITLE -->
+      <div class="text-center space-y-2">
+        <div class="w-14 h-14 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 flex items-center justify-center mx-auto text-2xl font-bold shadow-inner mb-3">
+          <i class="fa-solid fa-user-shield" id="login-mode-icon"></i>
         </div>
-
-        <!-- TOAST ALERTS CONTAINER -->
-        <div id="auth-toast" class="hidden mb-5 p-3.5 rounded-2xl text-xs font-bold text-center border transition-all"></div>
-
-        <form onsubmit="handleAdminLogin(event)" class="space-y-5">
-          <!-- DISTRICT SELECT DROPDOWN (ALL 38 DISTRICTS) -->
-          <div>
-            <label class="block text-xs font-extrabold text-muted uppercase tracking-wider mb-2">Assigned Tamil Nadu District *</label>
-            <select 
-              id="admin-login-district" 
-              required 
-              class="w-full bg-input border border-theme rounded-xl px-4 py-3 text-sm text-main focus:outline-none focus:border-emerald-500 transition-all font-semibold"
-            >
-              <option value="">-- Select Your 38 District --</option>
-              <option value="Ariyalur">Ariyalur (TN61)</option>
-              <option value="Chengalpattu">Chengalpattu (TN19)</option>
-              <option value="Chennai">Chennai (TN01)</option>
-              <option value="Coimbatore">Coimbatore (TN37)</option>
-              <option value="Cuddalore">Cuddalore (TN31)</option>
-              <option value="Dharmapuri">Dharmapuri (TN29)</option>
-              <option value="Dindigul">Dindigul (TN57)</option>
-              <option value="Erode">Erode (TN33)</option>
-              <option value="Kallakurichi">Kallakurichi (TN15)</option>
-              <option value="Kancheepuram">Kancheepuram (TN21)</option>
-              <option value="Kanyakumari">Kanyakumari (TN74)</option>
-              <option value="Karur">Karur (TN47)</option>
-              <option value="Krishnagiri">Krishnagiri (TN24)</option>
-              <option value="Madurai">Madurai (TN58)</option>
-              <option value="Mayiladuthurai">Mayiladuthurai (TN82)</option>
-              <option value="Nagapattinam">Nagapattinam (TN51)</option>
-              <option value="Namakkal">Namakkal (TN28)</option>
-              <option value="Nilgiris">Nilgiris (TN43)</option>
-              <option value="Perambalur">Perambalur (TN46)</option>
-              <option value="Pudukkottai">Pudukkottai (TN55)</option>
-              <option value="Ramanathapuram">Ramanathapuram (TN65)</option>
-              <option value="Ranipet">Ranipet (TN73)</option>
-              <option value="Salem">Salem (TN27)</option>
-              <option value="Sivaganga">Sivaganga (TN63)</option>
-              <option value="Tenkasi">Tenkasi (TN79)</option>
-              <option value="Thanjavur">Thanjavur (TN49)</option>
-              <option value="Theni">Theni (TN60)</option>
-              <option value="Thoothukudi">Thoothukudi (TN69)</option>
-              <option value="Tiruchirappalli">Tiruchirappalli (TN45)</option>
-              <option value="Tirunelveli">Tirunelveli (TN72)</option>
-              <option value="Tirupathur">Tirupathur (TN83)</option>
-              <option value="Tiruppur">Tiruppur (TN39)</option>
-              <option value="Tiruvallur">Tiruvallur (TN20)</option>
-              <option value="Tiruvannamalai">Tiruvannamalai (TN25)</option>
-              <option value="Tiruvarur">Tiruvarur (TN50)</option>
-              <option value="Vellore">Vellore (TN23)</option>
-              <option value="Viluppuram">Viluppuram (TN32)</option>
-              <option value="Virudhunagar">Virudhunagar (TN67)</option>
-            </select>
-          </div>
-
-          <!-- DISTRICT STAFF PIN INPUT -->
-          <div>
-            <div class="flex items-center justify-between mb-2">
-              <label class="text-xs font-extrabold text-muted uppercase tracking-wider">District Staff PIN *</label>
-              <span class="text-[10px] text-emerald-400 font-mono">e.g., TN23 or ADMIN123</span>
-            </div>
-            <input 
-              type="password" 
-              id="admin-login-pin" 
-              required 
-              placeholder="Enter District PIN (e.g. TN23)"
-              class="w-full bg-input border border-theme rounded-xl px-4 py-3 text-sm text-main font-mono focus:outline-none focus:border-emerald-500 transition-all tracking-wider"
-            />
-          </div>
-
-          <!-- HINT CARD -->
-          <div class="bg-input/60 border border-theme rounded-xl p-3 text-[11px] text-muted space-y-1">
-            <div class="flex items-center justify-between font-bold text-main">
-              <span>💡 Staff Authentication Hint:</span>
-              <span class="text-emerald-400">ABDM Sync</span>
-            </div>
-            <p>Each district uses its RTO code PIN (e.g. <b>Vellore</b> = <code>TN23</code>, <b>Chennai</b> = <code>TN01</code>, <b>Coimbatore</b> = <code>TN37</code>, <b>Salem</b> = <code>TN27</code>). Master Admin PIN: <code>ADMIN123</code>.</p>
-          </div>
-
-          <button 
-            type="submit" 
-            class="w-full bg-emerald-500 hover:bg-emerald-600 text-white font-extrabold py-3.5 rounded-xl shadow-lg transition-all text-sm tracking-wide mt-2 flex items-center justify-center gap-2">
-            <i class="fa-solid fa-lock-open"></i>
-            <span>Authenticate & Launch Desk</span>
-          </button>
-        </form>
-
-        <!-- RETURN LINK TO INDEX -->
-        <div class="mt-6 pt-5 border-t border-theme text-center">
-          <p class="text-xs text-muted">
-            Looking for public OPD status? 
-            <a href="index.html" class="text-emerald-400 font-bold hover:underline ml-1">Return to Public Portal Index →</a>
-          </p>
-        </div>
-
+        <h1 class="text-2xl font-extrabold text-main tracking-tight" id="login-title">Portal Sign In</h1>
+        <p class="text-xs text-muted" id="login-subtitle">Enter your credentials to access your authorized workstation.</p>
       </div>
 
-      <!-- FOOTER NOTE -->
-      <p class="text-[11px] text-muted text-center mt-6">
-        Tamil Nadu e-Health Development Cell · DPDPA 2023 Compliant
-      </p>
+      <!-- ERROR ALERT CONTAINER -->
+      <div id="login-error-alert" class="hidden p-3.5 rounded-2xl bg-red-500/15 border border-red-500/30 text-red-400 text-xs font-bold text-center"></div>
+
+      <!-- LOGIN FORM -->
+      <form id="login-form" class="space-y-4" onsubmit="handleLoginSubmit(event)">
+        <div class="space-y-1.5">
+          <label class="text-xs font-bold text-main block" id="email-input-label">Email Address / User ID</label>
+          <div class="relative">
+            <i class="fa-solid fa-envelope absolute left-3.5 top-3.5 text-muted text-xs"></i>
+            <input type="text" id="login-email" required placeholder="user@example.com" class="w-full pl-10 pr-4 py-2.5 rounded-xl bg-input border border-theme text-main text-xs focus:outline-none focus:border-emerald-500 transition-colors" />
+          </div>
+        </div>
+
+        <div class="space-y-1.5">
+          <label class="text-xs font-bold text-main block">Password</label>
+          <div class="relative">
+            <i class="fa-solid fa-lock absolute left-3.5 top-3.5 text-muted text-xs"></i>
+            <input type="password" id="login-password" required placeholder="••••••••" class="w-full pl-10 pr-4 py-2.5 rounded-xl bg-input border border-theme text-main text-xs focus:outline-none focus:border-emerald-500 transition-colors" />
+          </div>
+        </div>
+
+        <button type="submit" class="w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-extrabold text-sm transition-all shadow-lg shadow-emerald-500/20 flex items-center justify-center gap-2 mt-2">
+          <i class="fa-solid fa-right-to-bracket"></i>
+          <span>Log In to Account</span>
+        </button>
+      </form>
+
+      <!-- DEMO QUICK USERS NOTICE -->
+      <div class="p-3.5 rounded-2xl bg-input/40 border border-theme/40 text-[11px] text-muted text-center space-y-1">
+        <p class="font-bold text-main">🔒 DPDPA 2023 Compliant Data Isolation</p>
+        <p>Your healthcare records remain strictly isolated to your user ID.</p>
+      </div>
+
+      <!-- FOOTER LINK -->
+      <div class="text-center text-xs text-muted pt-2 border-t border-theme/40">
+        Don't have an account? 
+        <a href="signup.html" class="text-emerald-400 font-extrabold hover:underline ml-1">Create Account</a>
+      </div>
 
     </div>
   </main>
 
   <!-- FOOTER -->
-  <footer class="border-t border-theme py-6 px-4 bg-card text-center text-xs text-muted">
-    <p>MedPulse TN — District Staff Authentication Gateway</p>
+  <footer class="border-t border-theme/60 py-6 text-center text-xs text-muted">
+    <p>MedPulse TN — Real-Time Outpatient Infrastructure · DPDPA 2023 Compliant</p>
   </footer>
 
-  <script src="app.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', function() {
+      const urlParams = new URLSearchParams(window.location.search);
+      const reqMode = (urlParams.get('mode') || '').toLowerCase();
+
+      const titleEl = document.getElementById('login-title');
+      const subEl = document.getElementById('login-subtitle');
+      const iconEl = document.getElementById('login-mode-icon');
+      const emailInput = document.getElementById('login-email');
+
+      if (reqMode === 'doctor') {
+        if (titleEl) titleEl.textContent = 'Doctor Sign In';
+        if (subEl) subEl.textContent = 'MedPulse Practitioner Portal · TNMC Verified Workstation';
+        if (iconEl) iconEl.className = 'fa-solid fa-user-doctor text-emerald-400';
+        if (emailInput) emailInput.placeholder = 'doc101@medpulse.tn or DOC_103';
+      } else if (reqMode === 'nurse') {
+        if (titleEl) titleEl.textContent = 'Nurse Sign In';
+        if (subEl) subEl.textContent = 'MedPulse Nurse Portal · OPD Desk Workstation';
+        if (iconEl) iconEl.className = 'fa-solid fa-user-nurse text-emerald-400';
+        if (emailInput) emailInput.placeholder = 'nurse@medpulse.tn';
+      } else if (reqMode === 'patient') {
+        if (titleEl) titleEl.textContent = 'Patient Sign In';
+        if (subEl) subEl.textContent = 'MedPulse Patient Portal · Personal Health Records';
+        if (iconEl) iconEl.className = 'fa-solid fa-user text-emerald-400';
+        if (emailInput) emailInput.placeholder = 'patient@example.com';
+      }
+    });
+
+    function handleLoginSubmit(e) {
+      e.preventDefault();
+      const email = document.getElementById('login-email').value.trim();
+      const password = document.getElementById('login-password').value;
+      const alertBox = document.getElementById('login-error-alert');
+
+      if (!email || !password) {
+        alertBox.textContent = 'Please fill in all required fields.';
+        alertBox.classList.remove('hidden');
+        return;
+      }
+
+      if (typeof loginUser === 'function') {
+        const res = loginUser(email, password);
+        if (res.success && res.user) {
+          const role = (res.user.role || 'patient').toLowerCase();
+          const targetPage = typeof getRoleHomePage === 'function' ? getRoleHomePage(role) : 'index.html';
+          window.location.href = targetPage;
+        } else {
+          alertBox.textContent = res.message || 'Invalid email or password.';
+          alertBox.classList.remove('hidden');
+        }
+      } else {
+        alertBox.textContent = 'System error: Authentication engine not loaded.';
+        alertBox.classList.remove('hidden');
+      }
+    }
+  </script>
 </body>
 </html>

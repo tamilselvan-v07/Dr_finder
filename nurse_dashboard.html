@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Nurse OPD Dashboard — MedPulse TN</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body class="bg-slate-50 font-sans text-slate-800 antialiased min-h-screen flex flex-col justify-between" data-role-guard="nurse">
+  <!-- Header -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-50">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex items-center justify-between">
+      <a href="index.html" class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-indigo-600 flex items-center justify-center text-white font-bold text-xl shadow-lg shadow-indigo-600/30">
+          <i class="fa-solid fa-user-nurse"></i>
+        </div>
+        <div>
+          <span class="text-xl font-extrabold tracking-tight text-slate-900 block leading-none">MedPulse <span class="text-indigo-600">TN</span></span>
+          <span class="text-xs text-slate-500 font-semibold tracking-wider uppercase">Nurse OPD Command Desk</span>
+        </div>
+      </a>
+      <div class="flex items-center gap-4">
+        <span id="userNameDisplay" class="text-sm font-semibold text-slate-700">Nurse Officer</span>
+        <button onclick="handleRoleLogout()" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-xs transition flex items-center gap-2">
+          <i class="fa-solid fa-right-from-bracket"></i> Logout
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Nurse Dashboard -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 flex-1 w-full space-y-8">
+    <div class="bg-gradient-to-r from-indigo-700 to-purple-800 rounded-2xl p-6 text-white shadow-xl flex items-center justify-between">
+      <div>
+        <h1 class="text-2xl font-bold">OPD Triage & Patient Queue Desk</h1>
+        <p class="text-indigo-100 text-sm mt-1">Manage today's clinical appointments, triage vitals, and emergency queues.</p>
+      </div>
+    </div>
+
+    <!-- Triage Stats -->
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+      <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
+        <div class="text-xs font-bold text-slate-500 uppercase">Today's OPD Queue</div>
+        <div class="text-3xl font-extrabold text-indigo-600 mt-2">24 Patients</div>
+      </div>
+      <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
+        <div class="text-xs font-bold text-slate-500 uppercase">Assigned Medical Officers</div>
+        <div class="text-3xl font-extrabold text-teal-600 mt-2">12 Specialists</div>
+      </div>
+      <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
+        <div class="text-xs font-bold text-slate-500 uppercase">Emergency Triage Alerts</div>
+        <div class="text-3xl font-extrabold text-amber-600 mt-2">0 Critical</div>
+      </div>
+    </div>
+
+    <!-- OPD Queue Table -->
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden p-6 space-y-4">
+      <h2 class="text-lg font-bold text-slate-900">Today's Clinical Appointment Schedule</h2>
+      <div id="nurseAppointmentsList" class="divide-y divide-slate-100 text-sm">
+        <div class="py-4 text-center text-slate-500">Loading Nurse OPD queue...</div>
+      </div>
+    </div>
+  </main>
+
+  <!-- Footer -->
+  <footer class="bg-white border-t border-slate-200 py-4 text-center text-xs text-slate-500">
+    MedPulse TN © 2026 Department of Health & Family Welfare, Govt of Tamil Nadu.
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>

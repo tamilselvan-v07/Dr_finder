@@ -41,6 +41,27 @@ $district_pins = [
       <span class="text-xs text-muted font-mono tracking-widest uppercase animate-pulse">Initializing Staff Authentication...</span>
     </div>
   </div>
+  <script>
+    (function() {
+      function dismissAuthPreloader() {
+        var p = document.getElementById('app-preloader');
+        if (p) {
+          p.classList.add('fade-out');
+          p.style.opacity = '0';
+          p.style.visibility = 'hidden';
+          p.style.pointerEvents = 'none';
+          p.style.display = 'none';
+        }
+      }
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', dismissAuthPreloader);
+      } else {
+        dismissAuthPreloader();
+      }
+      setTimeout(dismissAuthPreloader, 100);
+      setTimeout(dismissAuthPreloader, 400);
+    })();
+  </script>
 
   <!-- TOP HEADER NAVBAR -->
   <nav class="sticky top-0 z-40 border-b border-theme bg-card px-4 md:px-8 py-3.5 shadow-sm">
@@ -57,7 +78,7 @@ $district_pins = [
       </a>
 
       <div class="flex items-center gap-2.5">
-        <a href="index.php" title="Return to Index" class="hidden sm:flex items-center gap-1.5 text-xs text-muted hover:text-emerald-400 font-semibold px-3 py-2 rounded-xl border border-theme bg-input transition-all">
+        <a href="index.php" title="Return to Public Portal Index" class="flex items-center gap-1.5 text-xs text-muted hover:text-emerald-400 font-semibold px-3 py-2 rounded-xl border border-theme bg-input transition-all shadow-sm hover:border-emerald-500/40 relative z-10 cursor-pointer">
           ← Back to Public Portal
         </a>
 
@@ -175,7 +196,7 @@ $district_pins = [
         <div class="mt-6 pt-5 border-t border-theme text-center">
           <p class="text-xs text-muted">
             Looking for public OPD status? 
-            <a href="index.php" class="text-emerald-400 font-bold hover:underline ml-1">Return to Public Portal Index →</a>
+            <a href="index.php" class="text-emerald-400 font-bold hover:underline ml-1 relative z-10 cursor-pointer">Return to Public Portal Index →</a>
           </p>
         </div>
 

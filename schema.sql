@@ -69,6 +69,29 @@ CREATE TABLE IF NOT EXISTS `doctor_applications` (
   `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+-- Appointments Table (Real Patient Appointment Persistence)
+CREATE TABLE IF NOT EXISTS `appointments` (
+  `id` VARCHAR(50) PRIMARY KEY,
+  `doc_code` VARCHAR(20) NOT NULL,
+  `doctor_name` VARCHAR(255) NOT NULL,
+  `department` VARCHAR(100) NOT NULL,
+  `hospital_name` VARCHAR(255) NOT NULL,
+  `district` VARCHAR(100) NOT NULL,
+  `appointment_date` DATE NOT NULL,
+  `time_slot` VARCHAR(50) NOT NULL,
+  `patient_name` VARCHAR(255) NOT NULL,
+  `patient_phone` VARCHAR(50) NOT NULL,
+  `notes` TEXT NULL,
+  `status` ENUM('PENDING', 'CONFIRMED', 'COMPLETED', 'CANCELLED') DEFAULT 'PENDING',
+  `confirmed_at` VARCHAR(50) NULL,
+  `completed_at` VARCHAR(50) NULL,
+  `cancelled_at` VARCHAR(50) NULL,
+  `rescheduled_at` VARCHAR(50) NULL,
+  `previous_appointment_date` VARCHAR(50) NULL,
+  `previous_time_slot` VARCHAR(50) NULL,
+  `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
 -- Seed Data: Hospitals across all 38 Districts of Tamil Nadu
 INSERT INTO `hospitals` (`hospital_name`, `district`, `specialty`, `address`, `contact`, `lat`, `lon`) VALUES
 ('Govt Headquarters Hospital Ariyalur', 'Ariyalur', 'General Medicine, Emergency Trauma', 'Jayankondam Road, Ariyalur - 621704', '+91 4329 220 231', 11.14010000, 79.07820000),

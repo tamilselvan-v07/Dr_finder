@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sign In – MedPulse TN Teleconsultation Network</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body class="min-h-screen flex flex-col justify-between bg-card text-main antialiased">
+
+  <script src="./app.js"></script>
+
+  <!-- AUTO-REDIRECT GUARD & MODE PARSER -->
+  <script>
+    (function() {
+      const urlParams = new URLSearchParams(window.location.search);
+      const reqMode = (urlParams.get('mode') || '').toLowerCase();
+      const user = typeof getCurrentUser === 'function' ? getCurrentUser() : null;
+
+      if (reqMode && user && user.id) {
+        const userRole = (user.role || 'patient').toLowerCase();
+        if (userRole !== reqMode) {
+          // Clear stale client identity when explicitly switching mode
+          localStorage.removeItem('medpulse_current_user');
+          return;
+        }
+      }
+
+      if (user && user.id && user.role) {
+        const targetPage = typeof getRoleHomePage === 'function' ? getRoleHomePage(user.role) : 'index.html';
+        window.location.href = targetPage;
+      }
+    })();
+  </script>
+
+  <!-- TOP HEADER BRAND BAR -->
+  <header class="h-[72px] border-b border-theme bg-card/95 backdrop-blur-md px-4 md:px-8 flex items-center justify-between shadow-sm">
+    <div class="page-container flex items-center justify-between w-full">
+      <a href="index.html" class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center font-extrabold text-emerald-400 text-xl shadow-sm">
+          M
+        </div>
+        <div class="flex flex-col">
+          <div class="flex items-center gap-2">
+            <span class="text-xl font-extrabold tracking-tight text-main">MedPulse<span class="text-emerald-400">.TN</span></span>
+            <span class="text-[10px] bg-emerald-500/10 text-emerald-400 px-2.5 py-0.5 rounded-full font-bold border border-emerald-500/20 uppercase tracking-wider">Statewide Portal</span>
+          </div>
+          <span class="text-[11px] text-muted hidden sm:inline-block">Real-Time Outpatient Infrastructure</span>
+        </div>
+      </a>
+
+      <a href="signup.html" class="px-4 py-2 rounded-xl bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 hover:bg-emerald-500/20 text-xs font-extrabold transition-all">
+        Create Account
+      </a>
+    </div>
+  </header>
+
+  <!-- MAIN LOGIN CONTAINER -->
+  <main class="flex-1 flex items-center justify-center py-12 px-4">
+    <div class="w-full max-w-md bg-card/80 border border-theme/80 rounded-3xl p-8 shadow-2xl backdrop-blur-md space-y-6">
+      
+      <!-- HEADER ICON & TITLE -->
+      <div class="text-center space-y-2">
+        <div class="w-14 h-14 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 flex items-center justify-center mx-auto text-2xl font-bold shadow-inner mb-3">
+          <i class="fa-solid fa-user-shield" id="login-mode-icon"></i>
+        </div>
+        <h1 class="text-2xl font-extrabold text-main tracking-tight" id="login-title">Portal Sign In</h1>
+        <p class="text-xs text-muted" id="login-subtitle">Enter your credentials to access your authorized workstation.</p>
+      </div>
+
+      <!-- ERROR ALERT CONTAINER -->
+      <div id="login-error-alert" class="hidden p-3.5 rounded-2xl bg-red-500/15 border border-red-500/30 text-red-400 text-xs font-bold text-center"></div>
+
+      <!-- LOGIN FORM -->
+      <form id="login-form" class="space-y-4" onsubmit="handleLoginSubmit(event)">
+        <div class="space-y-1.5">
+          <label class="text-xs font-bold text-main block" id="email-input-label">Email Address / User ID</label>
+          <div class="relative">
+            <i class="fa-solid fa-envelope absolute left-3.5 top-3.5 text-muted text-xs"></i>
+            <input type="text" id="login-email" required placeholder="user@example.com" class="w-full pl-10 pr-4 py-2.5 rounded-xl bg-input border border-theme text-main text-xs focus:outline-none focus:border-emerald-500 transition-colors" />
+          </div>
+        </div>
+
+        <div class="space-y-1.5">
+          <label class="text-xs font-bold text-main block">Password</label>
+          <div class="relative">
+            <i class="fa-solid fa-lock absolute left-3.5 top-3.5 text-muted text-xs"></i>
+            <input type="password" id="login-password" required placeholder="••••••••" class="w-full pl-10 pr-4 py-2.5 rounded-xl bg-input border border-theme text-main text-xs focus:outline-none focus:border-emerald-500 transition-colors" />
+          </div>
+        </div>
+
+        <button type="submit" class="w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-extrabold text-sm transition-all shadow-lg shadow-emerald-500/20 flex items-center justify-center gap-2 mt-2">
+          <i class="fa-solid fa-right-to-bracket"></i>
+          <span>Log In to Account</span>
+        </button>
+      </form>
+
+      <!-- DEMO QUICK USERS NOTICE -->
+      <div class="p-3.5 rounded-2xl bg-input/40 border border-theme/40 text-[11px] text-muted text-center space-y-1">
+        <p class="font-bold text-main">🔒 DPDPA 2023 Compliant Data Isolation</p>
+        <p>Your healthcare records remain strictly isolated to your user ID.</p>
+      </div>
+
+      <!-- FOOTER LINK -->
+      <div class="text-center text-xs text-muted pt-2 border-t border-theme/40">
+        Don't have an account? 
+        <a href="signup.html" class="text-emerald-400 font-extrabold hover:underline ml-1">Create Account</a>
+      </div>
+
+    </div>
+  </main>
+
+  <!-- FOOTER -->
+  <footer class="border-t border-theme/60 py-6 text-center text-xs text-muted">
+    <p>MedPulse TN — Real-Time Outpatient Infrastructure · DPDPA 2023 Compliant</p>
+  </footer>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', function() {
+      const urlParams = new URLSearchParams(window.location.search);
+      const reqMode = (urlParams.get('mode') || '').toLowerCase();
+
+      const titleEl = document.getElementById('login-title');
+      const subEl = document.getElementById('login-subtitle');
+      const iconEl = document.getElementById('login-mode-icon');
+      const emailInput = document.getElementById('login-email');
+
+      if (reqMode === 'doctor') {
+        if (titleEl) titleEl.textContent = 'Doctor Sign In';
+        if (subEl) subEl.textContent = 'MedPulse Practitioner Portal · TNMC Verified Workstation';
+        if (iconEl) iconEl.className = 'fa-solid fa-user-doctor text-emerald-400';
+        if (emailInput) emailInput.placeholder = 'doc101@medpulse.tn or DOC_103';
+      } else if (reqMode === 'nurse') {
+        if (titleEl) titleEl.textContent = 'Nurse Sign In';
+        if (subEl) subEl.textContent = 'MedPulse Nurse Portal · OPD Desk Workstation';
+        if (iconEl) iconEl.className = 'fa-solid fa-user-nurse text-emerald-400';
+        if (emailInput) emailInput.placeholder = 'nurse@medpulse.tn';
+      } else if (reqMode === 'patient') {
+        if (titleEl) titleEl.textContent = 'Patient Sign In';
+        if (subEl) subEl.textContent = 'MedPulse Patient Portal · Personal Health Records';
+        if (iconEl) iconEl.className = 'fa-solid fa-user text-emerald-400';
+        if (emailInput) emailInput.placeholder = 'patient@example.com';
+      }
+    });
+
+    function handleLoginSubmit(e) {
+      e.preventDefault();
+      const email = document.getElementById('login-email').value.trim();
+      const password = document.getElementById('login-password').value;
+      const alertBox = document.getElementById('login-error-alert');
+
+      if (!email || !password) {
+        alertBox.textContent = 'Please fill in all required fields.';
+        alertBox.classList.remove('hidden');
+        return;
+      }
+
+      if (typeof loginUser === 'function') {
+        const res = loginUser(email, password);
+        if (res.success && res.user) {
+          const role = (res.user.role || 'patient').toLowerCase();
+          const targetPage = typeof getRoleHomePage === 'function' ? getRoleHomePage(role) : 'index.html';
+          window.location.href = targetPage;
+        } else {
+          alertBox.textContent = res.message || 'Invalid email or password.';
+          alertBox.classList.remove('hidden');
+        }
+      } else {
+        alertBox.textContent = 'System error: Authentication engine not loaded.';
+        alertBox.classList.remove('hidden');
+      }
+    }
+  </script>
+</body>
+</html>

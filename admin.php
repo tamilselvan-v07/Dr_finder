@@ -181,6 +181,10 @@ $tamilnadu_districts = [
         <i class="fa-solid fa-scroll text-amber-400 text-sm"></i>
         <span>Doctor Verification Desk</span>
       </button>
+      <button onclick="switchTab('appointments')" id="tab-btn-appointments" class="admin-tab group px-5 py-2.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap bg-input text-muted border border-theme hover:border-purple-500/40 hover:text-main flex items-center gap-2">
+        <i class="fa-solid fa-calendar-check text-purple-400 text-sm"></i>
+        <span>Appointments Desk</span>
+      </button>
     </div>
 
     <!-- TAB 1: DOCTOR PRESENCE CONTROL (NURSE PROXY DESK) -->
@@ -441,6 +445,38 @@ $tamilnadu_districts = [
       </div>
     </section>
 
+    <!-- TAB 6: APPOINTMENTS MANAGEMENT DESK -->
+    <section id="tab-appointments" class="tab-content space-y-6 hidden">
+      <div class="flex items-center justify-between">
+        <div>
+          <h2 class="text-xl font-extrabold text-main">Appointments Management Desk</h2>
+          <p class="text-xs text-muted mt-0.5">Manage patient appointment lifecycle: PENDING → CONFIRMED → COMPLETED or CANCELLED</p>
+        </div>
+      </div>
+
+      <!-- APPOINTMENTS TABLE CARD -->
+      <div class="bg-card border border-theme rounded-3xl shadow-xl overflow-hidden anti-gravity-card">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="border-b border-theme bg-input/50 text-muted font-bold uppercase text-[11px]">
+                <th class="p-4">APT ID</th>
+                <th class="p-4">Patient Name & Mobile</th>
+                <th class="p-4">Doctor & Department</th>
+                <th class="p-4">Hospital Name</th>
+                <th class="p-4">Date & Time Slot</th>
+                <th class="p-4">Status</th>
+                <th class="p-4 text-right">Lifecycle Actions</th>
+              </tr>
+            </thead>
+            <tbody id="admin-appointments-table-body" class="divide-y divide-theme text-main">
+              <!-- Rendered dynamically by app.js -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
   </main>
 
   <!-- MODAL: HOSPITAL FORM -->
@@ -672,8 +708,13 @@ $tamilnadu_districts = [
         let activeColor = 'bg-emerald-500/20 text-emerald-400 border-emerald-500/40 shadow-lg';
         if (tabName === 'blood') activeColor = 'bg-red-500/20 text-red-400 border-red-500/40 shadow-lg';
         else if (tabName === 'hospitals') activeColor = 'bg-blue-500/20 text-blue-400 border-blue-500/40 shadow-lg';
+        else if (tabName === 'appointments') activeColor = 'bg-purple-500/20 text-purple-400 border-purple-500/40 shadow-lg';
 
         activeBtn.className = `admin-tab active group px-5 py-2.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap border flex items-center gap-2 ${activeColor}`;
+      }
+
+      if (tabName === 'appointments' && typeof renderAdminAppointmentsTable === 'function') {
+        renderAdminAppointmentsTable();
       }
     }
 

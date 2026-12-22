@@ -128,6 +128,10 @@ if (empty($hospitals_list) && !$db_connected) {
       </a>
 
       <div class="flex items-center gap-2.5">
+        <button onclick="openPatientAppointmentsModal()" title="My Booked Appointments" class="px-3 py-1.5 rounded-xl bg-blue-500/15 text-blue-400 hover:bg-blue-500 hover:text-white border border-blue-500/30 text-xs font-bold transition-all flex items-center gap-1.5">
+          <i class="fa-solid fa-calendar-check"></i>
+          <span>My Appointments</span>
+        </button>
         <button onclick="openPatientTokensModal()" title="My Saved OP Tokens" class="px-3 py-1.5 rounded-xl bg-emerald-500/15 text-emerald-400 hover:bg-emerald-500 hover:text-white border border-emerald-500/30 text-xs font-bold transition-all flex items-center gap-1.5">
           <i class="fa-solid fa-ticket"></i>
           <span>My Tokens</span>

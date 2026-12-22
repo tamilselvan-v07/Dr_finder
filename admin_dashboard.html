@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin System Control Center — MedPulse TN</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body class="bg-slate-50 font-sans text-slate-800 antialiased min-h-screen flex flex-col justify-between" data-role-guard="admin">
+  <!-- Header -->
+  <header class="bg-purple-900 border-b border-purple-800 text-white sticky top-0 z-50 shadow-md">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex items-center justify-between">
+      <a href="index.html" class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-white/10 flex items-center justify-center text-white font-bold text-xl border border-white/20">
+          <i class="fa-solid fa-shield-halved"></i>
+        </div>
+        <div>
+          <span class="text-xl font-extrabold tracking-tight block leading-none">MedPulse <span class="text-purple-300">TN</span></span>
+          <span class="text-[10px] text-purple-200 font-semibold tracking-wider uppercase">Statewide Administrative Command Center</span>
+        </div>
+      </a>
+      <div class="flex items-center gap-4">
+        <div class="text-right hidden sm:block">
+          <div id="userNameDisplay" class="text-xs font-bold text-white">tamilselvan11494@gmail.com</div>
+          <div class="text-[10px] text-purple-200">System Administrator</div>
+        </div>
+        <button onclick="handleRoleLogout()" class="px-3.5 py-2 bg-white/10 hover:bg-white/20 text-white font-bold rounded-xl text-xs border border-white/20 transition flex items-center gap-2">
+          <i class="fa-solid fa-right-from-bracket"></i> Logout
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Administrative Work Area -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 flex-1 w-full space-y-8">
+    <!-- Admin Hero Banner -->
+    <div class="bg-gradient-to-r from-purple-900 via-indigo-900 to-slate-900 rounded-3xl p-6 sm:p-8 text-white shadow-2xl flex flex-col md:flex-row items-start md:items-center justify-between gap-6 border border-purple-800/40">
+      <div class="space-y-2">
+        <span class="px-3 py-1 rounded-full text-[10px] font-black bg-purple-500/20 text-purple-300 border border-purple-400/30 uppercase tracking-wider">
+          AUTHENTICATED ADMINISTRATIVE SESSION
+        </span>
+        <h1 class="text-2xl sm:text-3xl font-black tracking-tight">System Control Center</h1>
+        <p class="text-xs sm:text-sm text-purple-200 max-w-2xl">
+          Complete management for doctors (DOC_101-DOC_112), nurses, patient accounts, OPD appointments, facilities, and real-time telemetry metrics.
+        </p>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        <button onclick="openAddDoctorModal()" class="px-4 py-2.5 bg-teal-500 hover:bg-teal-600 text-slate-950 font-extrabold rounded-xl shadow text-xs transition flex items-center gap-2">
+          <i class="fa-solid fa-user-plus"></i> Add Doctor
+        </button>
+        <button onclick="openAddNurseModal()" class="px-4 py-2.5 bg-indigo-500 hover:bg-indigo-600 text-white font-bold rounded-xl shadow text-xs transition flex items-center gap-2">
+          <i class="fa-solid fa-user-nurse"></i> Add Nurse
+        </button>
+        <button onclick="openAddAdminModal()" class="px-4 py-2.5 bg-purple-500 hover:bg-purple-600 text-white font-bold rounded-xl shadow text-xs transition flex items-center gap-2">
+          <i class="fa-solid fa-user-shield"></i> Add Admin
+        </button>
+      </div>
+    </div>
+
+    <!-- Administrative Telemetry Cards -->
+    <div class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-4" id="adminCountsGrid">
+      <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+        <div class="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Patients</div>
+        <div class="text-2xl font-extrabold text-blue-600 mt-1" id="count-patients">1,420</div>
+      </div>
+      <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+        <div class="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Doctors</div>
+        <div class="text-2xl font-extrabold text-teal-600 mt-1" id="count-doctors">12</div>
+      </div>
+      <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+        <div class="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Nurses</div>
+        <div class="text-2xl font-extrabold text-indigo-600 mt-1" id="count-nurses">2</div>
+      </div>
+      <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+        <div class="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Admins</div>
+        <div class="text-2xl font-extrabold text-purple-700 mt-1" id="count-admins">1</div>
+      </div>
+      <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+        <div class="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Appointments</div>
+        <div class="text-2xl font-extrabold text-amber-600 mt-1" id="count-appointments">384</div>
+      </div>
+      <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+        <div class="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Facilities</div>
+        <div class="text-2xl font-extrabold text-emerald-600 mt-1" id="count-facilities">18</div>
+      </div>
+      <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+        <div class="text-[10px] font-bold text-slate-500 uppercase tracking-wider">FCM Devices</div>
+        <div class="text-2xl font-extrabold text-purple-600 mt-1" id="count-fcm">45</div>
+      </div>
+    </div>
+
+    <!-- Administrative 10-Section Navigation Tabs -->
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden p-2 flex flex-wrap gap-1 text-xs font-bold">
+      <button onclick="switchAdminTab('admins')" id="tab-btn-admins" class="px-3.5 py-2 rounded-xl text-slate-600 hover:bg-slate-100 transition flex items-center gap-1.5">
+        <i class="fa-solid fa-user-shield"></i> Admins
+      </button>
+      <button onclick="switchAdminTab('doctors')" id="tab-btn-doctors" class="px-3.5 py-2 rounded-xl bg-purple-700 text-white transition flex items-center gap-1.5">
+        <i class="fa-solid fa-user-doctor"></i> Doctors
+      </button>
+      <button onclick="switchAdminTab('nurses')" id="tab-btn-nurses" class="px-3.5 py-2 rounded-xl text-slate-600 hover:bg-slate-100 transition flex items-center gap-1.5">
+        <i class="fa-solid fa-user-nurse"></i> Nurses
+      </button>
+      <button onclick="switchAdminTab('patients')" id="tab-btn-patients" class="px-3.5 py-2 rounded-xl text-slate-600 hover:bg-slate-100 transition flex items-center gap-1.5">
+        <i class="fa-solid fa-user-injured"></i> Patients
+      </button>
+      <button onclick="switchAdminTab('appointments')" id="tab-btn-appointments" class="px-3.5 py-2 rounded-xl text-slate-600 hover:bg-slate-100 transition flex items-center gap-1.5">
+        <i class="fa-solid fa-calendar-check"></i> Appointments
+      </button>
+      <button onclick="switchAdminTab('users')" id="tab-btn-users" class="px-3.5 py-2 rounded-xl text-slate-600 hover:bg-slate-100 transition flex items-center gap-1.5">
+        <i class="fa-solid fa-users"></i> Users
+      </button>
+      <button onclick="switchAdminTab('facilities')" id="tab-btn-facilities" class="px-3.5 py-2 rounded-xl text-slate-600 hover:bg-slate-100 transition flex items-center gap-1.5">
+        <i class="fa-solid fa-hospital"></i> Facilities
+      </button>
+      <button onclick="switchAdminTab('telemedicine')" id="tab-btn-telemedicine" class="px-3.5 py-2 rounded-xl text-slate-600 hover:bg-slate-100 transition flex items-center gap-1.5">
+        <i class="fa-solid fa-video"></i> Telemedicine
+      </button>
+      <button onclick="switchAdminTab('fcm')" id="tab-btn-fcm" class="px-3.5 py-2 rounded-xl text-slate-600 hover:bg-slate-100 transition flex items-center gap-1.5">
+        <i class="fa-solid fa-bell"></i> FCM Devices
+      </button>
+      <button onclick="switchAdminTab('audit')" id="tab-btn-audit" class="px-3.5 py-2 rounded-xl text-slate-600 hover:bg-slate-100 transition flex items-center gap-1.5">
+        <i class="fa-solid fa-list-check"></i> Audit Logs
+      </button>
+    </div>
+
+    <!-- TAB: ADMIN MANAGEMENT -->
+    <section id="admin-tab-admins" class="hidden bg-white rounded-2xl border border-slate-200 shadow-sm p-6 space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-4">
+        <div>
+          <h2 class="text-lg font-bold text-slate-900">System Administrator Accounts</h2>
+          <p class="text-xs text-slate-500 mt-0.5">Manage administrative control officers across Tamil Nadu districts</p>
+        </div>
+        <button onclick="openAddAdminModal()" class="px-3.5 py-2 bg-purple-600 hover:bg-purple-700 text-white font-bold rounded-xl text-xs transition flex items-center gap-1.5">
+          <i class="fa-solid fa-user-plus"></i> Add New Admin
+        </button>
+      </div>
+
+      <div class="overflow-x-auto">
+        <table class="w-full text-left text-xs">
+          <thead class="bg-slate-50 text-slate-600 font-bold border-b border-slate-200">
+            <tr>
+              <th class="p-3">Admin ID</th>
+              <th class="p-3">Full Name</th>
+              <th class="p-3">Email Address</th>
+              <th class="p-3">Designation</th>
+              <th class="p-3">Status</th>
+              <th class="p-3">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="adminAdminsTableBody" class="divide-y divide-slate-100 font-medium">
+            <!-- Rendered by app.js -->
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- TAB 1: DOCTOR MANAGEMENT -->
+    <section id="admin-tab-doctors" class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-4">
+        <div>
+          <h2 class="text-lg font-bold text-slate-900">Canonical Doctor Registry (DOC_101 - DOC_112)</h2>
+          <p class="text-xs text-slate-500 mt-0.5">Authoritative specialist dataset from DOCTOR_DATA.xlsx</p>
+        </div>
+        <button onclick="openAddDoctorModal()" class="px-3.5 py-2 bg-teal-600 hover:bg-teal-700 text-white font-bold rounded-xl text-xs transition flex items-center gap-1.5">
+          <i class="fa-solid fa-plus"></i> Add New Doctor
+        </button>
+      </div>
+
+      <div class="overflow-x-auto">
+        <table class="w-full text-left text-xs">
+          <thead class="bg-slate-50 text-slate-600 font-bold border-b border-slate-200">
+            <tr>
+              <th class="p-3">ID</th>
+              <th class="p-3">Doctor Name</th>
+              <th class="p-3">Specialty</th>
+              <th class="p-3">Hospital / Facility</th>
+              <th class="p-3">District</th>
+              <th class="p-3">Status</th>
+              <th class="p-3">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="adminDoctorsTableBody" class="divide-y divide-slate-100 font-medium">
+            <!-- Rendered by app.js -->
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- TAB 2: NURSE MANAGEMENT -->
+    <section id="admin-tab-nurses" class="hidden bg-white rounded-2xl border border-slate-200 shadow-sm p-6 space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-4">
+        <div>
+          <h2 class="text-lg font-bold text-slate-900">Nurse Staff Registry</h2>
+          <p class="text-xs text-slate-500 mt-0.5">Manage clinical OPD triage nurses across Tamil Nadu GH facilities</p>
+        </div>
+        <button onclick="openAddNurseModal()" class="px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl text-xs transition flex items-center gap-1.5">
+          <i class="fa-solid fa-plus"></i> Add New Nurse
+        </button>
+      </div>
+
+      <div class="overflow-x-auto">
+        <table class="w-full text-left text-xs">
+          <thead class="bg-slate-50 text-slate-600 font-bold border-b border-slate-200">
+            <tr>
+              <th class="p-3">Nurse ID</th>
+              <th class="p-3">Full Name</th>
+              <th class="p-3">Email Address</th>
+              <th class="p-3">Department</th>
+              <th class="p-3">Facility</th>
+              <th class="p-3">Status</th>
+              <th class="p-3">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="adminNursesTableBody" class="divide-y divide-slate-100 font-medium">
+            <!-- Rendered by app.js -->
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- TAB 3: PATIENT MANAGEMENT -->
+    <section id="admin-tab-patients" class="hidden bg-white rounded-2xl border border-slate-200 shadow-sm p-6 space-y-4">
+      <h2 class="text-lg font-bold text-slate-900">Registered Patient Accounts</h2>
+      <div class="overflow-x-auto">
+        <table class="w-full text-left text-xs">
+          <thead class="bg-slate-50 text-slate-600 font-bold border-b border-slate-200">
+            <tr>
+              <th class="p-3">Patient ID</th>
+              <th class="p-3">Name</th>
+              <th class="p-3">Email</th>
+              <th class="p-3">Phone</th>
+              <th class="p-3">Appointments</th>
+              <th class="p-3">Status</th>
+            </tr>
+          </thead>
+          <tbody id="adminPatientsTableBody" class="divide-y divide-slate-100 font-medium">
+            <!-- Rendered by app.js -->
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- TAB 4: APPOINTMENT MANAGEMENT -->
+    <section id="admin-tab-appointments" class="hidden bg-white rounded-2xl border border-slate-200 shadow-sm p-6 space-y-4">
+      <h2 class="text-lg font-bold text-slate-900">Systemwide OPD Appointment Schedule</h2>
+      <div class="overflow-x-auto">
+        <table class="w-full text-left text-xs">
+          <thead class="bg-slate-50 text-slate-600 font-bold border-b border-slate-200">
+            <tr>
+              <th class="p-3">Appt ID</th>
+              <th class="p-3">Patient Name</th>
+              <th class="p-3">Doctor</th>
+              <th class="p-3">Facility</th>
+              <th class="p-3">Date / Time</th>
+              <th class="p-3">Status</th>
+            </tr>
+          </thead>
+          <tbody id="adminAppointmentsTableBody" class="divide-y divide-slate-100 font-medium">
+            <!-- Rendered by app.js -->
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- TAB 5: UNIFIED USER REGISTRY -->
+    <section id="admin-tab-users" class="hidden bg-white rounded-2xl border border-slate-200 shadow-sm p-6 space-y-4">
+      <h2 class="text-lg font-bold text-slate-900">Unified Role & User Registry</h2>
+      <div class="overflow-x-auto">
+        <table class="w-full text-left text-xs">
+          <thead class="bg-slate-50 text-slate-600 font-bold border-b border-slate-200">
+            <tr>
+              <th class="p-3">User ID</th>
+              <th class="p-3">Name</th>
+              <th class="p-3">Email</th>
+              <th class="p-3">Role</th>
+              <th class="p-3">Status</th>
+            </tr>
+          </thead>
+          <tbody id="adminUsersTableBody" class="divide-y divide-slate-100 font-medium">
+            <!-- Rendered by app.js -->
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- TAB 6: FACILITIES -->
+    <section id="admin-tab-facilities" class="hidden bg-white rounded-2xl border border-slate-200 shadow-sm p-6 space-y-4">
+      <h2 class="text-lg font-bold text-slate-900">Healthcare Facilities & GIS Coordinates</h2>
+      <div class="text-xs text-slate-500">18 Government Hospitals, Blood Banks, and Labs configured in MySQL medpulse_tn schema.</div>
+    </section>
+
+    <!-- TAB 7: TELEMEDICINE TELEMETRY -->
+    <section id="admin-tab-telemedicine" class="hidden bg-white rounded-2xl border border-slate-200 shadow-sm p-6 space-y-4">
+      <h2 class="text-lg font-bold text-slate-900">Teleconsultation Telemetry & Session Monitoring</h2>
+      <div class="text-xs text-slate-500">Realtime call session logs managed via Laravel REST API & WebRTC Gateway.</div>
+    </section>
+
+    <!-- TAB 8: FCM DEVICES METADATA -->
+    <section id="admin-tab-fcm" class="hidden bg-white rounded-2xl border border-slate-200 shadow-sm p-6 space-y-4">
+      <h2 class="text-lg font-bold text-slate-900">FCM Registered Devices Metadata</h2>
+      <div class="text-xs text-slate-600 font-mono">
+        Active push devices: 45 (Android Patient, Doctor, Nurse APKs)<br>
+        FCM HTTP v1 Engine: Configured (medpulse-tn)
+      </div>
+    </section>
+
+    <!-- TAB 9: AUDIT LOGS -->
+    <section id="admin-tab-audit" class="hidden bg-white rounded-2xl border border-slate-200 shadow-sm p-6 space-y-4">
+      <h2 class="text-lg font-bold text-slate-900">System Telemetry & Administrative Audit Trail</h2>
+      <div id="adminAuditLogs" class="divide-y divide-slate-100 text-xs font-mono">
+        <div class="py-2 text-slate-600">[2026-08-25 06:30:00] Admin tamilselvan11494@gmail.com logged into Admin Control Desk [SUCCESS]</div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Footer -->
+  <footer class="bg-white border-t border-slate-200 py-4 text-center text-xs text-slate-500">
+    MedPulse TN © 2026 Department of Health & Family Welfare, Govt of Tamil Nadu.
+  </footer>
+
+  <!-- IN-PAGE ADMIN MODAL CONTAINER -->
+  <div id="adminModalOverlay" onclick="if(event.target === this) closeAdminModal()" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden transition-opacity">
+    <div id="adminModalCard" class="bg-white border border-slate-200 rounded-3xl shadow-2xl w-full max-w-lg overflow-hidden transform transition-all flex flex-col max-h-[90vh]">
+      <!-- MODAL HEADER -->
+      <div class="bg-purple-900 px-6 py-4 text-white flex items-center justify-between">
+        <h3 id="adminModalTitle" class="font-extrabold text-base flex items-center gap-2">
+          <i class="fa-solid fa-user-gear text-purple-300"></i> <span id="adminModalTitleText">Modal Title</span>
+        </h3>
+        <button onclick="closeAdminModal()" class="w-8 h-8 rounded-xl bg-white/10 hover:bg-white/20 text-white flex items-center justify-center text-sm transition">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <!-- ERROR MESSAGE CONTAINER -->
+      <div id="adminModalError" class="hidden bg-red-50 border-b border-red-100 text-red-700 px-6 py-3 text-xs font-bold flex items-center gap-2">
+        <i class="fa-solid fa-circle-exclamation text-red-500"></i>
+        <span id="adminModalErrorText">Error message</span>
+      </div>
+
+      <!-- MODAL BODY / FORM -->
+      <div class="p-6 overflow-y-auto space-y-4 text-xs font-medium" id="adminModalBody">
+        <!-- Dynamically injected form fields -->
+      </div>
+
+      <!-- MODAL FOOTER -->
+      <div class="bg-slate-50 px-6 py-4 border-t border-slate-100 flex items-center justify-end gap-3">
+        <button onclick="closeAdminModal()" class="px-4 py-2 bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold rounded-xl transition text-xs">
+          Cancel
+        </button>
+        <button id="adminModalSubmitBtn" onclick="submitAdminModalForm()" class="px-5 py-2 bg-purple-700 hover:bg-purple-800 text-white font-extrabold rounded-xl shadow transition text-xs flex items-center gap-2">
+          <i class="fa-solid fa-check"></i> <span id="adminModalSubmitBtnText">Submit</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- IN-PAGE TOAST NOTIFICATION CONTAINER -->
+  <div id="adminToastContainer" class="fixed bottom-6 right-6 z-50 space-y-2 pointer-events-none"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>

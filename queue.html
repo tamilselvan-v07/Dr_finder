@@ -34,13 +34,49 @@
         </div>
       </a>
 
-      <div class="flex items-center gap-2.5">
-        <button onclick="openPatientTokensModal()" title="My Saved OP Tokens" class="px-3 py-1.5 rounded-xl bg-emerald-500/15 text-emerald-400 hover:bg-emerald-500 hover:text-white border border-emerald-500/30 text-xs font-bold transition-all flex items-center gap-1.5">
-          <i class="fa-solid fa-ticket"></i>
-          <span>My Tokens</span>
+            <div class="flex items-center gap-2.5">
+        
+        <!-- PUBLIC AUTH BUTTONS (LOGGED OUT) -->
+        <div id="nav-auth-buttons" class="flex items-center gap-2">
+          <a href="login.html" class="px-3 py-1.5 rounded-xl border border-theme text-main hover:bg-input text-xs font-extrabold transition-all">Log In</a>
+          <a href="signup.html" class="px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-extrabold text-xs transition-all shadow-sm">Create Account</a>
+        </div>
+
+        <!-- PRIVATE PATIENT LINKS (LOGGED IN) -->
+        <nav id="private-nav-links" class="hidden items-center gap-1.5 border-r border-theme pr-4 mr-1">
+          <button onclick="triggerService('appointment')" class="px-2.5 py-1 rounded-lg text-muted hover:text-main hover:bg-input text-xs font-bold transition-all">Appointments</button>
+          <button onclick="openPatientMedicinesModal()" class="px-2.5 py-1 rounded-lg text-muted hover:text-main hover:bg-input text-xs font-bold transition-all">Medicines</button>
+          <button onclick="openPatientDocumentsModal()" class="px-2.5 py-1 rounded-lg text-muted hover:text-main hover:bg-input text-xs font-bold transition-all">My Vault</button>
+          <button onclick="openPatientProfileModal()" class="px-2.5 py-1 rounded-lg text-muted hover:text-main hover:bg-input text-xs font-bold transition-all">My Profile</button>
+          <button onclick="openPatientTokensModal()" class="px-2.5 py-1 rounded-lg text-muted hover:text-main hover:bg-input text-xs font-bold transition-all">My Tokens</button>
+        </nav>
+
+        <!-- NOTIFICATION BELL ICON (LOGGED IN) -->
+        <button id="nav-notif-btn" onclick="openPatientNotificationsModal()" class="relative hidden w-9 h-9 icon-btn-reactive text-sm flex items-center justify-center text-blue-400">
+          <i class="fa-solid fa-bell"></i>
+          <span class="notif-badge-count hidden absolute -top-1 -right-1 bg-red-500 text-white font-black text-[9px] w-4 h-4 rounded-full flex items-center justify-center border border-card shadow-sm animate-pulse">0</span>
         </button>
 
-        <a href="map.html" title="Emergency Map" class="w-9 h-9 icon-btn-reactive text-sm flex items-center justify-center">
+        <!-- USER PROFILE MENU (LOGGED IN) -->
+        <div id="user-profile-menu" class="relative hidden">
+          <button onclick="toggleProfileDropdown()" class="flex items-center gap-2 p-1.5 rounded-xl hover:bg-input/60 transition-colors">
+            <div id="nav-user-avatar" class="w-8 h-8 rounded-full bg-emerald-500/20 border border-emerald-500/40 text-emerald-400 font-extrabold flex items-center justify-center text-xs">U</div>
+            <span id="nav-user-name" class="text-xs font-bold text-main hidden sm:inline-block max-w-[100px] truncate">Patient User</span>
+            <i class="fa-solid fa-chevron-down text-[10px] text-muted"></i>
+          </button>
+          <div id="profile-dropdown" class="hidden absolute right-0 mt-2 w-48 bg-card border border-theme rounded-2xl shadow-2xl p-2 z-50">
+            <div class="px-3 py-2 border-b border-theme mb-1">
+              <p id="dropdown-user-name" class="text-xs font-extrabold text-main truncate">Patient User</p>
+              <p id="dropdown-user-email" class="text-[10px] text-muted truncate">user@example.com</p>
+            </div>
+            <button onclick="logout()" class="w-full text-left px-3 py-1.5 text-xs text-red-400 font-bold hover:bg-red-500/10 rounded-lg transition-colors flex items-center gap-2">
+              <i class="fa-solid fa-right-from-bracket"></i>
+              <span>Log Out</span>
+            </button>
+          </div>
+        </div>
+
+        <a href="map.html" title="Jump to Map" class="w-9 h-9 icon-btn-reactive text-sm flex items-center justify-center">
           <i class="fa-solid fa-map-location-dot"></i>
         </a>
 
@@ -53,19 +89,21 @@
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/>
           </svg>
         </button>
+
       </div>
     </div>
   </nav>
 
-  <!-- RIGHT SLIDING SIDEBAR DRAWER (☰) -->
-  <div id="sidebar-overlay" onclick="closeSidebar()" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-[9990] hidden transition-opacity duration-300"></div>
+    <!-- INDEPENDENT SIDEBAR BACKDROP OVERLAY -->
+  <div id="sidebar-overlay" onclick="closeSidebar()" class="sidebar-backdrop"></div>
 
-  <aside id="sidebar" class="fixed top-0 right-0 h-full w-80 max-w-[85vw] bg-card border-l border-theme z-[9999] transform translate-x-full transition-transform duration-300 p-6 flex flex-col justify-between shadow-2xl overflow-y-auto">
+  <!-- INDEPENDENT RIGHT SLIDING SIDEBAR DRAWER (☰) -->
+  <aside id="sidebar" class="bg-card border-l border-theme p-6 flex flex-col justify-between shadow-2xl overflow-y-auto">
     <div>
       <div class="flex items-center justify-between border-b border-theme pb-4 mb-6">
         <h3 class="font-extrabold text-base text-main tracking-tight">MedPulse TN Menu</h3>
-        <button onclick="closeSidebar()" class="p-1 rounded-lg text-muted hover:text-main">
-          <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+        <button onclick="closeSidebar()" class="p-1.5 rounded-lg text-muted hover:text-main">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
         </button>
       </div>
 
@@ -88,24 +126,57 @@
         </div>
 
         <!-- PATIENT SERVICES -->
-        <div>
+        <div id="sidebar-patient-services" class="hidden">
           <p class="text-[11px] font-extrabold uppercase text-emerald-400 tracking-wider mb-2">⚡ Patient Services</p>
           <div class="space-y-1 text-sm font-semibold">
-            <a href="queue.html" class="drawer-item drawer-item-active">Live OPD Queue Status</a>
+            <button onclick="triggerService('appointment')" class="drawer-item">Book Appointment</button>
+            <button onclick="openPatientProfileModal()" class="drawer-item w-full text-left flex items-center justify-between text-red-400 font-bold">
+              <span>❤️ My Health Profile</span>
+              <span class="text-[10px] bg-red-500/10 text-red-400 border border-red-500/20 px-2 py-0.5 rounded-full font-bold">PROFILE</span>
+            </button>
+            <button onclick="openPatientMedicinesModal()" class="drawer-item w-full text-left flex items-center justify-between text-purple-400 font-bold">
+              <span>💊 My Medicines Tracker</span>
+              <span class="text-[10px] bg-purple-500/10 text-purple-400 border border-purple-500/20 px-2 py-0.5 rounded-full font-bold">TRACKER</span>
+            </button>
+            <button onclick="openPatientDocumentsModal()" class="drawer-item w-full text-left flex items-center justify-between text-blue-400 font-bold">
+              <span>📄 My Medical Documents</span>
+              <span class="text-[10px] bg-blue-500/10 text-blue-400 border border-blue-500/20 px-2 py-0.5 rounded-full font-bold">VAULT</span>
+            </button>
+            <button onclick="openPatientAppointmentsModal()" class="drawer-item w-full text-left flex items-center justify-between text-blue-400 font-bold">
+              <span>📅 My Booked Appointments</span>
+              <span class="text-[10px] bg-blue-500/10 text-blue-400 border border-blue-500/20 px-2 py-0.5 rounded-full font-bold">SAVED</span>
+            </button>
+            <a href="queue.html" class="drawer-item">Live OPD Queue Status</a>
             <a href="telemedicine.html" class="drawer-item">Telemedicine Portal</a>
             <button onclick="openPatientTokensModal()" class="drawer-item w-full text-left flex items-center justify-between text-emerald-400 font-bold">
               <span>🎫 My Saved OP Tokens</span>
               <span class="text-[10px] bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 px-2 py-0.5 rounded-full font-bold">SAVED</span>
             </button>
+            <button onclick="openPatientNotificationsModal()" class="drawer-item w-full text-left flex items-center justify-between text-blue-400 font-bold">
+              <span>🔔 My Notifications</span>
+              <span class="notif-badge-count hidden bg-red-500 text-white font-black text-[9px] px-1.5 py-0.5 rounded-full border border-card">0</span>
+            </button>
+            <button onclick="openPatientAuditLogModal()" class="drawer-item w-full text-left flex items-center justify-between text-purple-400 font-bold">
+              <span>🧾 My Data Activity Log</span>
+              <span class="text-[10px] bg-purple-500/10 text-purple-400 border border-purple-500/20 px-2 py-0.5 rounded-full font-bold">AUDIT</span>
+            </button>
+            <button onclick="openPatientDataChangeInsightsModal()" class="drawer-item w-full text-left flex items-center justify-between text-purple-400 font-bold">
+              <span>📊 My Change Insights</span>
+              <span class="text-[10px] bg-purple-500/10 text-purple-400 border border-purple-500/20 px-2 py-0.5 rounded-full font-bold">INSIGHTS</span>
+            </button>
+            <button onclick="openPatientActivityReportModal()" class="drawer-item w-full text-left flex items-center justify-between text-purple-400 font-bold">
+              <span>📄 My Activity Report</span>
+              <span class="text-[10px] bg-purple-500/10 text-purple-400 border border-purple-500/20 px-2 py-0.5 rounded-full font-bold">REPORT</span>
+            </button>
           </div>
         </div>
 
         <!-- PRACTITIONER HUB -->
-        <div>
+        <div id="sidebar-practitioner-hub" class="hidden">
           <p class="text-[11px] font-extrabold uppercase text-emerald-400 tracking-wider mb-2">🩺 Practitioner Hub</p>
           <div class="space-y-1 text-sm font-semibold">
             <a href="doctor_register.html" class="drawer-item">👨‍⚕️ Doctor Onboarding Portal</a>
-            <a href="login.html" class="drawer-item bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 font-bold mb-1">
+            <a href="login.php" class="drawer-item bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 font-bold mb-1">
               <span>⚙️ Admin & Staff Portal</span>
             </a>
             <a href="hpr.html" class="drawer-item mt-1">About HPR Verification</a>
@@ -121,6 +192,10 @@
           </div>
         </div>
       </div>
+    </div>
+
+    <div class="border-t border-theme pt-4 mt-6 text-center text-xs text-muted">
+      <p>MedPulse TN · Public Health Platform</p>
     </div>
   </aside>
 

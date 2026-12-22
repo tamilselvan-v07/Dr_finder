@@ -3,196 +3,385 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>MedPulse TN – Emergency GIS Map</title>
+  <title>MedPulse.GIS – Tamil Nadu Statewide Medical Facility Map</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css" />
-  <script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
   <link rel="stylesheet" href="./styles.css" />
 </head>
-<body class="min-h-screen flex flex-col justify-between">
+<body class="min-h-screen flex flex-col justify-between bg-card text-main antialiased">
 
-  <!-- ANTI-GRAVITY GLASSMORPHIC PRELOADER -->
-  <div id="app-preloader">
-    <div class="floating-logo flex flex-col items-center gap-3">
-      <div class="w-16 h-16 rounded-2xl bg-emerald-500/20 border-2 border-emerald-500/40 flex items-center justify-center font-extrabold text-emerald-400 text-2xl shadow-2xl">
-        🗺️
-      </div>
-      <span class="text-xl font-extrabold text-main tracking-tight">MedPulse<span class="text-emerald-400">.GIS</span></span>
-      <span class="text-xs text-muted font-mono tracking-widest uppercase animate-pulse">Initializing Vector Map Tiles...</span>
-    </div>
-  </div>
+  <script src="./app.js"></script>
 
   <!-- TOP HEADER NAVBAR -->
-  <nav class="sticky top-0 z-40 border-b border-theme bg-card px-4 md:px-8 py-3.5">
+  <header class="sticky top-0 z-40 border-b border-theme bg-card/95 backdrop-blur-md px-4 md:px-8 py-3.5 shadow-sm">
     <div class="max-w-7xl mx-auto flex items-center justify-between">
       
-      <a href="index.html" class="flex items-center gap-2.5">
-        <div class="w-9 h-9 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center font-extrabold text-emerald-400 text-lg">🗺️</div>
-        <div>
-          <span class="text-lg font-extrabold tracking-tight text-main">MedPulse<span class="text-emerald-400">.GIS</span></span>
-          <span class="text-[10px] bg-red-500/10 text-red-400 px-2 py-0.5 rounded-full font-bold ml-1.5 border border-red-500/20">24/7 TRAUMA & OPD</span>
+      <!-- BRAND & EMBEDDED GIS BADGE -->
+      <a href="index.html" class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center font-extrabold text-emerald-400 text-xl shadow-sm">
+          <i class="fa-solid fa-map-location-dot"></i>
+        </div>
+        <div class="flex flex-col">
+          <div class="flex items-center gap-2">
+            <span class="text-xl font-extrabold tracking-tight text-main">MedPulse<span class="text-emerald-400">.GIS</span></span>
+            <span class="text-[10px] bg-red-500/10 text-red-400 px-2.5 py-0.5 rounded-full font-bold border border-red-500/20 uppercase tracking-wider">24/7 TRAUMA & OPD</span>
+          </div>
+          <span class="text-[11px] text-muted hidden sm:inline-block">Statewide Healthcare Infrastructure Directory</span>
         </div>
       </a>
 
+      <!-- HEADER ACTION SHORTCUTS -->
       <div class="flex items-center gap-2.5">
+        <button onclick="triggerService('emergency')" class="px-3.5 py-2 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 hover:bg-red-500/20 text-xs font-extrabold transition-all flex items-center gap-1.5">
+          <i class="fa-solid fa-phone-volume"></i>
+          <span class="hidden sm:inline">108 Emergency</span>
+        </button>
+
+        <button onclick="openVerifiedDataModal()" class="px-3.5 py-2 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 hover:bg-emerald-500/20 text-xs font-extrabold transition-all flex items-center gap-1.5">
+          <i class="fa-solid fa-circle-check"></i>
+          <span>✓ VERIFIED DATA</span>
+        </button>
+
+        <!-- PUBLIC AUTH BUTTONS (LOGGED OUT) -->
+        <div id="nav-auth-buttons" class="flex items-center gap-2">
+          <a href="login.html" class="px-3 py-1.5 rounded-xl border border-theme text-main hover:bg-input text-xs font-extrabold transition-all">Log In</a>
+          <a href="signup.html" class="px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-extrabold text-xs transition-all shadow-sm">Create Account</a>
+        </div>
+
+        <!-- USER PROFILE MENU (LOGGED IN) -->
+        <div id="user-profile-menu" class="relative hidden">
+          <button onclick="toggleProfileDropdown()" class="flex items-center gap-2 p-1.5 rounded-xl hover:bg-input/60 transition-colors">
+            <div id="nav-user-avatar" class="w-8 h-8 rounded-full bg-emerald-500/20 border border-emerald-500/40 text-emerald-400 font-extrabold flex items-center justify-center text-xs">U</div>
+            <span id="nav-user-name" class="text-xs font-bold text-main hidden sm:inline-block max-w-[100px] truncate">User</span>
+            <i class="fa-solid fa-chevron-down text-[10px] text-muted"></i>
+          </button>
+          <div id="profile-dropdown" class="hidden absolute right-0 mt-2 w-48 bg-card border border-theme rounded-2xl shadow-2xl p-2 z-50">
+            <div class="px-3 py-2 border-b border-theme mb-1">
+              <p id="dropdown-user-name" class="text-xs font-extrabold text-main truncate">User</p>
+              <p id="dropdown-user-email" class="text-[10px] text-muted truncate">user@example.com</p>
+            </div>
+            <button onclick="logout()" class="w-full text-left px-3 py-1.5 text-xs text-red-400 font-bold hover:bg-red-500/10 rounded-lg transition-colors flex items-center gap-2">
+              <i class="fa-solid fa-right-from-bracket"></i>
+              <span>Log Out</span>
+            </button>
+          </div>
+        </div>
+
         <button onclick="toggleTheme()" title="Toggle Light/Dark Theme" class="w-9 h-9 icon-btn-reactive text-sm flex items-center justify-center">
           <span class="theme-icon-symbol"><i class="fa-solid fa-moon"></i></span>
         </button>
 
-        <button onclick="openSidebar()" title="Open Menu Drawer" class="w-9 h-9 icon-btn-reactive text-sm">
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/>
-          </svg>
+        <button onclick="openSidebar()" title="Open Menu Drawer" class="w-9 h-9 icon-btn-reactive text-sm md:hidden">
+          <i class="fa-solid fa-bars"></i>
         </button>
       </div>
     </div>
-  </nav>
+  </header>
 
-  <!-- RIGHT SLIDING SIDEBAR DRAWER (☰) -->
-  <div id="sidebar-overlay" onclick="closeSidebar()" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-[9990] hidden transition-opacity duration-300"></div>
+  <!-- MAIN GIS WORKSPACE LAYOUT -->
+  <div class="flex-1 flex max-w-7xl w-full mx-auto p-4 md:p-6 gap-6 relative">
+    
+    <!-- DESKTOP LEFT GIS CATEGORY SIDEBAR -->
+    <aside class="hidden md:flex flex-col w-64 flex-shrink-0 bg-card border border-theme/80 rounded-3xl p-5 shadow-xl space-y-6">
+      <div class="space-y-1">
+        <h3 class="text-xs font-extrabold uppercase tracking-wider text-emerald-400">GIS Infrastructure Map</h3>
+        <p class="text-[11px] text-muted">Filter healthcare facility layers across all 38 districts.</p>
+      </div>
 
-  <aside id="sidebar" class="fixed top-0 right-0 h-full w-80 max-w-[85vw] bg-card border-l border-theme z-[9999] transform translate-x-full transition-transform duration-300 p-6 flex flex-col justify-between shadow-2xl overflow-y-auto">
-    <div>
-      <div class="flex items-center justify-between border-b border-theme pb-4 mb-6">
-        <h3 class="font-extrabold text-base text-main tracking-tight">MedPulse TN Menu</h3>
-        <button onclick="closeSidebar()" class="p-1 rounded-lg text-muted hover:text-main">
-          <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+      <nav class="space-y-1 text-xs font-bold text-muted">
+        <button onclick="filterGisCategory('all')" class="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl hover:bg-input hover:text-main transition-all text-left">
+          <div class="flex items-center gap-2.5">
+            <i class="fa-solid fa-layer-group text-emerald-400"></i>
+            <span>All Facilities</span>
+          </div>
+        </button>
+        <button onclick="filterGisCategory('hospitals')" class="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl hover:bg-input hover:text-main transition-all text-left">
+          <div class="flex items-center gap-2.5">
+            <i class="fa-solid fa-hospital text-emerald-400"></i>
+            <span>Hospitals & MC</span>
+          </div>
+        </button>
+        <button onclick="filterGisCategory('diagnostics')" class="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl hover:bg-input hover:text-main transition-all text-left">
+          <div class="flex items-center gap-2.5">
+            <i class="fa-solid fa-vial-virus text-purple-400"></i>
+            <span>Diagnostic Centres</span>
+          </div>
+        </button>
+        <button onclick="filterGisCategory('pharmacies')" class="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl hover:bg-input hover:text-main transition-all text-left">
+          <div class="flex items-center gap-2.5">
+            <i class="fa-solid fa-prescription-bottle-medical text-amber-400"></i>
+            <span>Pharmacies</span>
+          </div>
+        </button>
+        <button onclick="filterGisCategory('bloodbanks')" class="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl hover:bg-input hover:text-main transition-all text-left">
+          <div class="flex items-center gap-2.5">
+            <i class="fa-solid fa-droplet text-red-400"></i>
+            <span>Blood Banks</span>
+          </div>
+        </button>
+        <button onclick="filterGisCategory('eyecare')" class="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl hover:bg-input hover:text-main transition-all text-left">
+          <div class="flex items-center gap-2.5">
+            <i class="fa-solid fa-eye text-blue-400"></i>
+            <span>Eye Care</span>
+          </div>
+        </button>
+        <button onclick="filterGisCategory('ambulance')" class="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl hover:bg-input hover:text-main transition-all text-left">
+          <div class="flex items-center gap-2.5">
+            <i class="fa-solid fa-truck-medical text-red-500"></i>
+            <span>108 Ambulance</span>
+          </div>
+        </button>
+      </nav>
+
+      <div class="pt-4 border-t border-theme/60 space-y-3">
+        <div class="p-3.5 rounded-2xl bg-input/60 border border-theme text-[11px] space-y-1.5">
+          <p class="font-extrabold text-main flex items-center gap-1.5">
+            <i class="fa-solid fa-shield-halved text-emerald-400"></i>
+            <span>Verified Source</span>
+          </p>
+          <p class="text-muted leading-tight">Data sourced from Tamil Nadu Health Directory and verified SBTC blood bank records.</p>
+        </div>
+      </div>
+    </aside>
+
+    <!-- MAIN MAP CONTENT CONTAINER -->
+    <main class="flex-1 flex flex-col space-y-5 min-w-0">
+
+      <!-- PAGE TITLE & VERIFIED HEADER -->
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-card border border-theme/80 rounded-3xl p-5 shadow-xl">
+        <div>
+          <div class="flex items-center gap-2 mb-1">
+            <span class="text-[10px] bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 px-2.5 py-0.5 rounded-full font-black uppercase tracking-wider">Public GIS Infrastructure</span>
+            <span class="text-xs text-muted font-semibold" id="gis-page-total-count">Loading Facilities...</span>
+          </div>
+          <h1 class="text-xl md:text-2xl font-extrabold text-main tracking-tight">Tamil Nadu Medical Facility Map</h1>
+          <p class="text-xs text-muted">Interactive GIS mapping covering all 38 Tamil Nadu districts and emergency trauma corridors.</p>
+        </div>
+
+        <!-- SEARCH BAR -->
+        <div class="relative max-w-sm w-full">
+          <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-3 text-muted text-xs"></i>
+          <input type="text" id="gis-search-input" oninput="performGisSearch(this.value)" placeholder="Search facility name, district, or area..." class="w-full pl-10 pr-4 py-2.5 rounded-2xl bg-input border border-theme text-main text-xs focus:outline-none focus:border-emerald-500 transition-all" />
+        </div>
+      </div>
+
+      <!-- DYNAMIC CATEGORY FILTER PILLS BAR -->
+      <div class="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar" id="gis-category-filters">
+        <!-- Rendered dynamically via app.js -->
+      </div>
+
+      <!-- INTERACTIVE MAP CONTAINER CARD -->
+      <div class="relative rounded-3xl overflow-hidden border border-theme shadow-2xl bg-card">
+        
+        <!-- MAP CONTROLS OVERLAY (SINGLE POSITIONED CONTAINER) -->
+        <div class="map-controls absolute top-4 right-4 z-[1000] flex flex-col gap-2.5 items-stretch max-w-[210px]">
+          <!-- 1. CENTERED ON GPS -->
+          <button onclick="findNearMeMap()" id="btn-map-near-me" class="bg-card/95 backdrop-blur-md border border-theme text-main hover:bg-input font-extrabold text-xs px-3.5 py-2.5 rounded-xl shadow-lg transition-all flex items-center justify-center gap-1.5 min-h-[44px]">
+            <i class="fa-solid fa-location-crosshairs text-emerald-400 text-sm"></i>
+            <span>Centered on GPS</span>
+          </button>
+
+          <!-- 2. VERTICAL ZOOM GROUP (+ / -) -->
+          <div class="flex flex-col bg-card/95 backdrop-blur-md border border-theme rounded-xl shadow-lg overflow-hidden divide-y divide-theme">
+            <button onclick="gisZoomIn()" title="Zoom In (+)" class="py-2 px-3 hover:bg-input text-main font-black text-sm flex items-center justify-center transition-all min-h-[44px] hover:text-emerald-400">
+              <i class="fa-solid fa-plus"></i>
+            </button>
+            <button onclick="gisZoomOut()" title="Zoom Out (−)" class="py-2 px-3 hover:bg-input text-main font-black text-sm flex items-center justify-center transition-all min-h-[44px] hover:text-emerald-400">
+              <i class="fa-solid fa-minus"></i>
+            </button>
+          </div>
+
+          <!-- 3. FIT ALL -->
+          <button onclick="fitAllGisFacilities()" class="bg-card/95 backdrop-blur-md border border-theme text-main hover:bg-input font-bold text-xs px-3.5 py-2 rounded-xl shadow-md transition-all flex items-center justify-center gap-1.5 min-h-[44px]">
+            <i class="fa-solid fa-expand text-blue-400"></i>
+            <span>Fit All</span>
+          </button>
+
+          <!-- 4. RESET MAP -->
+          <button onclick="resetGisMapView()" class="bg-card/95 backdrop-blur-md border border-theme text-main hover:bg-input font-bold text-xs px-3.5 py-2 rounded-xl shadow-md transition-all flex items-center justify-center gap-1.5 min-h-[44px]">
+            <i class="fa-solid fa-rotate-right text-purple-400"></i>
+            <span>Reset Map</span>
+          </button>
+        </div>
+
+        <!-- EMPTY STATE NOTICE -->
+        <div id="gis-empty-notice" class="hidden absolute inset-0 z-[2000] bg-card/90 backdrop-blur-md flex flex-col items-center justify-center p-6 text-center space-y-3">
+          <div class="w-14 h-14 rounded-2xl bg-amber-500/15 border border-amber-500/30 text-amber-400 flex items-center justify-center text-2xl font-bold">
+            <i class="fa-solid fa-building-circle-exclamation"></i>
+          </div>
+          <h3 class="font-extrabold text-main text-base">No Verified Facilities Found</h3>
+          <p class="text-xs text-muted max-w-sm">No verified healthcare facilities matched your active search query or category filter.</p>
+          <button onclick="resetGisMapView()" class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-extrabold text-xs transition-all">
+            Reset Category Filters
+          </button>
+        </div>
+
+        <!-- LEAFLET MAP CANVAS -->
+        <div id="map" class="w-full h-[65vh] min-h-[480px] max-h-[620px] z-10"></div>
+
+        <!-- MAP FACILITY LEGEND -->
+        <div class="p-3 bg-card/95 border-t border-theme flex flex-wrap items-center justify-between gap-3 text-[11px] text-muted">
+          <span class="font-extrabold text-main uppercase tracking-wider text-[10px]">MAP LEGEND:</span>
+          <div class="flex flex-wrap items-center gap-3">
+            <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span> Hospital</span>
+            <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-purple-500"></span> Diagnostic</span>
+            <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span> Pharmacy</span>
+            <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-red-500"></span> Blood Bank</span>
+            <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-blue-500"></span> Eye Care</span>
+            <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-red-600"></span> 108 Ambulance</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- DYNAMIC SUMMARY CARDS GRID -->
+      <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5 pt-1">
+        <div class="bg-card border border-theme/80 rounded-2xl p-4 shadow-sm space-y-1">
+          <span class="text-[10px] font-extrabold uppercase text-muted tracking-wider">TOTAL FACILITIES</span>
+          <p class="text-xl font-black text-main" id="gis-card-total">0</p>
+          <span class="text-[10px] text-emerald-400 font-bold">✓ Verified Dataset</span>
+        </div>
+
+        <div class="bg-card border border-theme/80 rounded-2xl p-4 shadow-sm space-y-1">
+          <span class="text-[10px] font-extrabold uppercase text-muted tracking-wider">HOSPITALS & MC</span>
+          <p class="text-xl font-black text-emerald-400" id="gis-card-hospitals">0</p>
+          <span class="text-[10px] text-muted">24/7 Trauma Hubs</span>
+        </div>
+
+        <div class="bg-card border border-theme/80 rounded-2xl p-4 shadow-sm space-y-1">
+          <span class="text-[10px] font-extrabold uppercase text-muted tracking-wider">DIAGNOSTICS</span>
+          <p class="text-xl font-black text-purple-400" id="gis-card-diagnostics">0</p>
+          <span class="text-[10px] text-muted">HPR Verified Labs</span>
+        </div>
+
+        <div class="bg-card border border-theme/80 rounded-2xl p-4 shadow-sm space-y-1">
+          <span class="text-[10px] font-extrabold uppercase text-muted tracking-wider">PHARMACIES</span>
+          <p class="text-xl font-black text-amber-400" id="gis-card-pharmacies">0</p>
+          <span class="text-[10px] text-muted">Jan Aushadhi Outlets</span>
+        </div>
+
+        <div class="bg-card border border-theme/80 rounded-2xl p-4 shadow-sm space-y-1">
+          <span class="text-[10px] font-extrabold uppercase text-muted tracking-wider">BLOOD BANKS</span>
+          <p class="text-xl font-black text-red-400" id="gis-card-bloodbanks">0</p>
+          <span class="text-[10px] text-muted">SBTC Synced Units</span>
+        </div>
+      </div>
+
+    </main>
+  </div>
+
+  <!-- SLIDING FACILITY DETAILS DRAWER (RIGHT / BOTTOM SHEET) -->
+  <div id="facility-details-drawer" class="fixed inset-y-0 right-0 max-w-md w-full bg-card border-l border-theme z-[5000] hidden shadow-2xl p-6 flex flex-col justify-between overflow-y-auto backdrop-blur-xl">
+    <div class="space-y-5">
+      <div class="flex items-center justify-between border-b border-theme pb-4">
+        <div>
+          <span class="text-[10px] bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 px-2 py-0.5 rounded-full font-bold uppercase" id="fac-drawer-category">Facility Category</span>
+          <h3 class="font-extrabold text-main text-lg leading-tight mt-1" id="fac-drawer-name">Facility Name</h3>
+        </div>
+        <button onclick="closeFacilityDetailsDrawer()" class="text-muted hover:text-main text-xl">
+          <i class="fa-solid fa-xmark"></i>
         </button>
       </div>
 
-      <div class="space-y-6">
-        <!-- DISCOVER -->
-        <div>
-          <p class="text-[11px] font-extrabold uppercase text-emerald-400 tracking-wider mb-2">🌐 Discover</p>
-          <div class="space-y-1 text-sm font-semibold">
-            <a href="index.html" onclick="closeSidebar()" class="drawer-item">Home</a>
-            <a href="doctors.html" class="drawer-item">Doctor Directory</a>
-            <a href="map.html" class="drawer-item">
-              <span>Live Map 🟢</span>
-              <span class="text-[10px] bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 px-2 py-0.5 rounded-full font-bold">24/7</span>
-            </a>
-            <a href="bloodbank.html" class="drawer-item">
-              <span>Blood Bank Stock</span>
-              <span class="text-[10px] bg-red-500/10 text-red-400 border border-red-500/20 px-2 py-0.5 rounded-full font-bold">UNITS</span>
-            </a>
-          </div>
+      <div class="space-y-3.5 text-xs text-muted">
+        <div class="p-3.5 rounded-2xl bg-input border border-theme space-y-1 text-main">
+          <span class="font-extrabold text-[10px] text-emerald-400 uppercase tracking-wider block">ADDRESS & DISTRICT</span>
+          <p class="font-semibold" id="fac-drawer-address">Address</p>
+          <p class="text-muted text-[11px]" id="fac-drawer-district">District</p>
         </div>
 
-        <!-- PATIENT SERVICES -->
-        <div>
-          <p class="text-[11px] font-extrabold uppercase text-emerald-400 tracking-wider mb-2">⚡ Patient Services</p>
-          <div class="space-y-1 text-sm font-semibold">
-            <button onclick="triggerService('appointment')" class="drawer-item">Book Appointment</button>
-            <a href="queue.html" class="drawer-item">Live OPD Queue Status</a>
-            <a href="telemedicine.html" class="drawer-item">Telemedicine Portal</a>
-          </div>
+        <div class="p-3.5 rounded-2xl bg-input border border-theme space-y-1 text-main">
+          <span class="font-extrabold text-[10px] text-emerald-400 uppercase tracking-wider block">OPERATING HOURS</span>
+          <p class="font-semibold" id="fac-drawer-hours">24 Hours / 7 Days</p>
         </div>
 
-        <!-- PRACTITIONER HUB -->
-        <div>
-          <p class="text-[11px] font-extrabold uppercase text-emerald-400 tracking-wider mb-2">🩺 Practitioner Hub</p>
-          <div class="space-y-1 text-sm font-semibold">
-            <a href="doctor_register.html" class="drawer-item">👨‍⚕️ Doctor Onboarding Portal</a>
-            <a href="login.html" class="drawer-item bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 font-bold mb-1">
-              <span>⚙️ Admin & Staff Portal</span>
-            </a>
-            <a href="hpr.html" class="drawer-item mt-1">About HPR Verification</a>
-          </div>
+        <div class="p-3.5 rounded-2xl bg-input border border-theme space-y-1 text-main">
+          <span class="font-extrabold text-[10px] text-emerald-400 uppercase tracking-wider block">PUBLIC CONTACT</span>
+          <p class="font-semibold" id="fac-drawer-phone">104 / 044-25305000</p>
         </div>
 
-        <!-- PLATFORM -->
-        <div>
-          <p class="text-[11px] font-extrabold uppercase text-emerald-400 tracking-wider mb-2">⚙️ Platform</p>
-          <div class="space-y-1 text-sm font-semibold">
-            <button onclick="triggerService('emergency')" class="drawer-item danger-item text-red-400 font-bold">Emergency Help (24/7)</button>
-            <button onclick="triggerService('support')" class="drawer-item">Contact Support</button>
-          </div>
+        <div class="p-3.5 rounded-2xl bg-input border border-theme space-y-1">
+          <span class="font-extrabold text-[10px] text-emerald-400 uppercase tracking-wider block">VERIFICATION METADATA</span>
+          <p class="text-main font-bold" id="fac-drawer-source">Source Name</p>
+          <p class="text-[11px] text-muted">Last verified: <span id="fac-drawer-updated">2026-08-23</span></p>
         </div>
+      </div>
+    </div>
+
+    <div class="pt-4 border-t border-theme space-y-2">
+      <a id="fac-drawer-gmaps" href="#" target="_blank" class="w-full bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-extrabold text-xs py-3 rounded-2xl shadow-lg transition-all flex items-center justify-center gap-2">
+        <i class="fa-solid fa-diamond-turn-right"></i>
+        <span>Get Directions in Google Maps</span>
+      </a>
+      <button onclick="closeFacilityDetailsDrawer()" class="w-full bg-input border border-theme text-main font-bold text-xs py-2.5 rounded-2xl hover:bg-card transition-all">
+        Close Details
+      </button>
+    </div>
+  </div>
+
+  <!-- VERIFIED DATA INFORMATION MODAL -->
+  <div id="verified-data-info-modal" class="fixed inset-0 bg-slate-950/80 backdrop-blur-md z-[6000] hidden flex items-center justify-center p-4">
+    <div class="bg-card border border-theme max-w-lg w-full rounded-3xl p-6 shadow-2xl space-y-5 relative">
+      <div class="flex items-center justify-between border-b border-theme pb-4">
+        <h3 class="font-extrabold text-main text-base flex items-center gap-2">
+          <i class="fa-solid fa-shield-halved text-emerald-400"></i>
+          <span>Verified Healthcare Infrastructure Metadata</span>
+        </h3>
+        <button onclick="closeVerifiedDataModal()" class="text-muted hover:text-main">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+
+      <div class="space-y-3 text-xs text-muted leading-relaxed">
+        <p class="text-main font-semibold">MedPulse.GIS aggregates only verified public healthcare infrastructure and state medical registries.</p>
+        
+        <div class="bg-input border border-theme rounded-2xl p-4 space-y-2 font-mono text-[11px] text-main">
+          <div class="flex justify-between border-b border-theme pb-2 font-bold text-emerald-400">
+            <span>DATA SOURCE</span><span>STATUS</span>
+          </div>
+          <div class="flex justify-between"><span>TN Health HQ Directory:</span><span class="text-emerald-400 font-bold">VERIFIED</span></div>
+          <div class="flex justify-between"><span>State Blood Transfusion (SBTC):</span><span class="text-emerald-400 font-bold">VERIFIED</span></div>
+          <div class="flex justify-between"><span>ABDM HPR Registered Hubs:</span><span class="text-emerald-400 font-bold">VERIFIED</span></div>
+          <div class="flex justify-between"><span>Coordinate Precision:</span><span class="text-emerald-400 font-bold">CENTROID / GPS</span></div>
+        </div>
+
+        <p>Zero unverified, commercial, or synthetic markers are included in this public healthcare directory.</p>
+      </div>
+
+      <div class="flex justify-end pt-2">
+        <button onclick="closeVerifiedDataModal()" class="bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-extrabold text-xs px-5 py-2.5 rounded-xl shadow-lg transition-all">
+          Close Audit Window
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- FOOTER -->
+  <footer class="border-t border-theme py-6 px-4 md:px-8 bg-card text-center text-xs text-muted">
+    <p>MedPulse.GIS — Statewide Real-Time Outpatient Infrastructure · DPDPA 2023 Compliant</p>
+  </footer>
+
+  <!-- SIDEBAR BACKDROP & DRAWER FOR MOBILE -->
+  <div id="sidebar-overlay" onclick="closeSidebar()" class="sidebar-backdrop"></div>
+  <aside id="sidebar" class="bg-card border-l border-theme p-6 flex flex-col justify-between shadow-2xl overflow-y-auto">
+    <div>
+      <div class="flex items-center justify-between border-b border-theme pb-4 mb-6">
+        <h3 class="font-extrabold text-base text-main tracking-tight">MedPulse TN Menu</h3>
+        <button onclick="closeSidebar()" class="p-1.5 rounded-lg text-muted hover:text-main">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+      <div class="space-y-4 text-sm font-semibold">
+        <a href="index.html" class="drawer-item">Home</a>
+        <a href="map.html" class="drawer-item text-emerald-400 font-bold">Live GIS Map 🟢</a>
+        <a href="doctors.html" class="drawer-item">Doctor Directory</a>
+        <a href="bloodbank.html" class="drawer-item">Blood Bank Stock</a>
+        <a href="telemedicine.html" class="drawer-item">Telemedicine Portal</a>
       </div>
     </div>
   </aside>
 
-  <!-- MAP CONTAINER -->
-  <section class="px-4 md:px-8 pt-6 pb-12 max-w-[1024px] mx-auto w-full flex-grow relative">
-    <div class="mb-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
-      <div>
-        <h1 class="text-2xl font-extrabold text-main">Statewide Emergency GIS Map</h1>
-        <p class="text-xs text-muted mt-1">Interactive GIS mapping covering all 38 Tamil Nadu district health centers.</p>
-      </div>
-
-      <div class="flex items-center gap-4 text-xs bg-card border border-theme p-3 rounded-xl anti-gravity-card">
-        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span> Available</span>
-        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span> In OT</span>
-        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-red-500"></span> Off Duty</span>
-      </div>
-    </div>
-
-    <div class="relative rounded-3xl overflow-hidden border border-theme shadow-2xl">
-      <!-- FLOATING GIS ROUTE GUIDANCE CARD (TOP-LEFT OVERLAY) -->
-      <div id="route-guidance-card" class="hidden absolute top-4 left-4 z-[4000] w-80 max-w-[calc(100%-2rem)] bg-card/90 backdrop-blur-xl border border-theme rounded-2xl p-4 shadow-2xl transition-all duration-300">
-        
-        <!-- CARD HEADER -->
-        <div class="flex items-start justify-between gap-2 mb-3">
-          <div>
-            <div class="inline-flex items-center gap-1.5 text-[10px] font-extrabold uppercase text-emerald-400 tracking-wider mb-1">
-              <span class="relative flex h-2 w-2">
-                <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                <span class="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
-              </span>
-              <span>LIVE ROUTE GUIDANCE</span>
-            </div>
-            <h3 id="route-card-title" class="font-extrabold text-base text-main leading-tight">Stanley Govt Hospital</h3>
-            <p id="route-card-subtitle" class="text-xs text-muted mt-0.5">Royapuram, Chennai</p>
-          </div>
-          <button onclick="closeRouteGuidanceCard()" title="Dismiss Route Card" class="text-muted hover:text-main text-lg font-bold p-1 leading-none rounded-lg hover:bg-input transition-all">
-            &times;
-          </button>
-        </div>
-
-        <!-- METRICS GRID (2 COLUMNS) -->
-        <div class="grid grid-cols-2 gap-2.5 mb-3.5">
-          <!-- DISTANCE BOX -->
-          <div class="bg-input/60 border border-theme rounded-xl p-2.5 text-center">
-            <span class="block text-[10px] font-extrabold uppercase text-muted tracking-wider mb-0.5">DISTANCE</span>
-            <div class="flex items-center justify-center gap-1 text-blue-500 font-extrabold text-xs md:text-sm">
-              <i class="fa-solid fa-location-dot text-red-500 me-0.5"></i>
-              <span id="route-card-distance">357.7 km</span>
-            </div>
-          </div>
-
-          <!-- EST. TIME BOX -->
-          <div class="bg-input/60 border border-theme rounded-xl p-2.5 text-center">
-            <span class="block text-[10px] font-extrabold uppercase text-muted tracking-wider mb-0.5">EST. TIME</span>
-            <div class="flex items-center justify-center gap-1 text-emerald-500 font-extrabold text-xs md:text-sm">
-              <i class="fa-solid fa-clock text-emerald-400 me-0.5"></i>
-              <span id="route-card-time">~8 hr 57 mins</span>
-            </div>
-          </div>
-        </div>
-
-        <!-- ACTION BUTTON -->
-        <a id="route-card-gmaps-btn" href="#" target="_blank" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs py-2.5 px-4 rounded-xl flex items-center justify-center gap-2 shadow-lg shadow-blue-500/25 transition-all">
-          <i class="fa-solid fa-diamond-turn-right text-sm"></i>
-          <span>Open Directions in Google Maps</span>
-        </a>
-      </div>
-
-      <!-- FLOATING GOOGLE MAPS STYLE GPS FAB BUTTON -->
-      <button onclick="findNearMeMap()" id="btn-map-near-me" class="gps-fab shadow-xl">
-        <i class="fa-solid fa-location-crosshairs me-2"></i> Your Current Location
-      </button>
-
-      <div id="map" class="w-full h-[70vh] min-h-[450px] max-h-[600px] z-10"></div>
-    </div>
-  </section>
-
-  <!-- FOOTER -->
-  <footer class="border-t border-theme py-6 px-4 md:px-8 bg-card text-center text-xs text-muted">
-    <p>MedPulse TN — OpenStreetMap & Leaflet Integration</p>
-  </footer>
-
-  <script src="./app.js"></script>
 </body>
 </html>
