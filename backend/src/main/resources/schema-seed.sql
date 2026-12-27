@@ -34,5 +34,3 @@ INSERT INTO `doctors` (`doc_code`, `hpr_id`, `doctor_name`, `qualification`, `de
 ('D1007', 'HPR_30491', 'Dr. P. Vijayakumar', 'MS Orthopedics', 'Orthopedics', 'Govt Mohan Kumaramangalam Medical College Hospital', 'Salem', 'Cabin 2, Block C', 'IN', 'Available for OP Patients', 11.66430000, 78.14600000, '09:00:00', '17:00:00', NOW()),
 ('D1013', 'HPR_41920', 'Dr. M. Sundar', 'MD Cardiology', 'Cardiology', 'Coimbatore Medical College Hospital', 'Coimbatore', 'Cabin 1, Main Block', 'IN', 'Conducting rounds until 1:00 PM', 11.01680000, 76.95580000, '09:00:00', '16:30:00', NOW()),
 ('D1019', 'HPR_52819', 'Dr. R. Anitha', 'MS Obstetrics', 'Gynecology', 'Madurai Govt Rajaji Hospital', 'Madurai', 'Cabin 4, Maternity Block', 'OFF', 'Post-duty rest', 9.92520000, 78.11980000, '10:00:00', '16:00:00', NOW());
-
--- Full 40-hospital Tamil Nadu seed can also be copied from archive/php-legacy/schema.sql.

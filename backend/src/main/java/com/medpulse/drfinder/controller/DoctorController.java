@@ -35,8 +35,9 @@ public class DoctorController {
         List<Doctor> all = doctorService.findDoctors(district, department, status);
         int safePage = Math.max(page, 0);
         int safeSize = Math.min(Math.max(size, 1), 200);
-        int from = Math.min(safePage * safeSize, all.size());
-        int to = Math.min(from + safeSize, all.size());
+        long offset = (long) safePage * safeSize;
+        int from = (int) Math.min(offset, all.size());
+        int to = (int) Math.min(from + (long) safeSize, all.size());
         return ResponseEntity.ok()
                 .header("X-Total-Count", String.valueOf(all.size()))
                 .header("X-Page", String.valueOf(safePage))

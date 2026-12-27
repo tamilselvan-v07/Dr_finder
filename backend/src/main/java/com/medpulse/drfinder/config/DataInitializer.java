@@ -23,7 +23,7 @@ public class DataInitializer implements ApplicationRunner {
     public DataInitializer(
             UserRepository userRepository,
             PasswordEncoder passwordEncoder,
-            @Value("${app.seed.enabled:true}") boolean seedEnabled) {
+            @Value("${app.seed.enabled:false}") boolean seedEnabled) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.seedEnabled = seedEnabled;

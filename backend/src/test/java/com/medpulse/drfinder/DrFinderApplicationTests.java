@@ -1,6 +1,10 @@
 package com.medpulse.drfinder;
 
+import com.medpulse.drfinder.config.CorsConfig;
 import com.medpulse.drfinder.controller.AppointmentController;
+import com.medpulse.drfinder.controller.DoctorController;
+import com.medpulse.drfinder.controller.FacilityController;
+import com.medpulse.drfinder.controller.TelemedicineController;
 import com.medpulse.drfinder.dto.admin.CreateDoctorAccountRequest;
 import com.medpulse.drfinder.dto.admin.ResetPasswordRequest;
 import com.medpulse.drfinder.dto.appointment.AppointmentCreateRequest;
@@ -14,6 +18,7 @@ import com.medpulse.drfinder.model.DoctorStatus;
 import com.medpulse.drfinder.model.Role;
 import com.medpulse.drfinder.model.User;
 import com.medpulse.drfinder.repository.AppointmentRepository;
+import com.medpulse.drfinder.repository.BloodBankStockRepository;
 import com.medpulse.drfinder.repository.DoctorApplicationRepository;
 import com.medpulse.drfinder.repository.DoctorRepository;
 import com.medpulse.drfinder.repository.HospitalRepository;
@@ -23,16 +28,21 @@ import com.medpulse.drfinder.service.AdminService;
 import com.medpulse.drfinder.service.AppointmentService;
 import com.medpulse.drfinder.service.AuthService;
 import com.medpulse.drfinder.service.DoctorService;
+import com.medpulse.drfinder.service.FacilityService;
 import jakarta.validation.Validation;
 import jakarta.validation.Validator;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
+import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.time.LocalDate;
+import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
@@ -266,5 +276,64 @@ class DrFinderApplicationTests {
         assertEquals("doctor", dto.role());
         assertEquals("D2001", dto.linkedDocCode());
         Mockito.verify(docRepo).save(any(Doctor.class));
+    }
+
+    @Test
+    void paginationPreventsIntegerOverflowOnLargePageNumbers() {
+        DoctorRepository doctorRepo = Mockito.mock(DoctorRepository.class);
+        DoctorApplicationRepository appRepo = Mockito.mock(DoctorApplicationRepository.class);
+        UserRepository userRepo = Mockito.mock(UserRepository.class);
+        when(doctorRepo.findAll()).thenReturn(List.of());
+        DoctorService doctorService = new DoctorService(doctorRepo, appRepo, userRepo);
+        DoctorController doctorController = new DoctorController(doctorService);
+
+        var docRes = doctorController.listDoctors(null, null, null, 20_000_000, 200);
+        assertEquals(HttpStatus.OK, docRes.getStatusCode());
+        assertTrue(docRes.getBody().getData().isEmpty());
+        assertEquals("0", docRes.getHeaders().getFirst("X-Total-Count"));
+
+        var docMaxRes = doctorController.listDoctors(null, null, null, Integer.MAX_VALUE, 200);
+        assertEquals(HttpStatus.OK, docMaxRes.getStatusCode());
+        assertTrue(docMaxRes.getBody().getData().isEmpty());
+
+        HospitalRepository hospitalRepo = Mockito.mock(HospitalRepository.class);
+        BloodBankStockRepository bloodBankRepo = Mockito.mock(BloodBankStockRepository.class);
+        when(hospitalRepo.findAllByOrderByDistrictAscHospitalNameAsc()).thenReturn(List.of());
+        FacilityService facilityService = new FacilityService(hospitalRepo, bloodBankRepo);
+        FacilityController facilityController = new FacilityController(facilityService);
+
+        var hospRes = facilityController.listHospitals(null, 20_000_000, 200);
+        assertEquals(HttpStatus.OK, hospRes.getStatusCode());
+        assertTrue(hospRes.getBody().getData().isEmpty());
+        assertEquals("0", hospRes.getHeaders().getFirst("X-Total-Count"));
+    }
+
+    @Test
+    void telemedicinePrescriptionRejectsNullAndBlankAppointmentId() {
+        TelemedicineController controller = new TelemedicineController();
+
+        assertThrows(IllegalArgumentException.class, () -> controller.createPrescription(null, null));
+        assertThrows(IllegalArgumentException.class, () -> controller.createPrescription(Map.of(), null));
+
+        Map<String, Object> nullIdPayload = new HashMap<>();
+        nullIdPayload.put("appointmentId", null);
+        assertThrows(IllegalArgumentException.class, () -> controller.createPrescription(nullIdPayload, null));
+
+        var res = controller.createPrescription(Map.of("appointmentId", "APT-123"), null);
+        assertEquals(HttpStatus.NOT_IMPLEMENTED, res.getStatusCode());
+        assertEquals("PRESCRIPTION_STORAGE_NOT_CONFIGURED", res.getBody().getError());
+    }
+
+    @Test
+    void corsConfigExposesPaginationHeadersAndStripsUnsafeOrigins() {
+        CorsConfig corsConfig = new CorsConfig();
+        ReflectionTestUtils.setField(corsConfig, "allowedOriginPatterns", "https://dr-finder-tn.netlify.app, *, null");
+        var source = corsConfig.corsConfigurationSource();
+        var req = new MockHttpServletRequest("GET", "/api/v1/doctors");
+        var cfg = source.getCorsConfiguration(req);
+
+        assertNotNull(cfg);
+        assertEquals(List.of("https://dr-finder-tn.netlify.app"), cfg.getAllowedOriginPatterns());
+        assertTrue(cfg.getExposedHeaders().containsAll(List.of("X-Total-Count", "X-Page", "X-Page-Size")));
     }
 }

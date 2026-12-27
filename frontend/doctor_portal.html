@@ -391,7 +391,7 @@
           <div class="bg-card border border-theme rounded-2xl p-4 space-y-1">
             <span class="text-[10px] font-mono text-muted uppercase">WebRTC Signaling Gateway</span>
             <p class="text-xs font-extrabold text-emerald-400">CONNECTED</p>
-            <span class="text-[10px] text-muted">ws://localhost:8088 Active</span>
+            <span id="doctor-portal-signaling-url" class="text-[10px] text-muted">Configured via config.js</span>
           </div>
 
           <div class="bg-card border border-theme rounded-2xl p-4 space-y-1">
@@ -842,6 +842,14 @@
       const phone = document.getElementById('admin-test-phone')?.value || '9876543210';
       showAppToast('Admin Test Call to ' + phone + ': NOT CONFIGURED — REQUIRES LIVE PROVIDER CREDENTIALS');
     }
+
+    (function () {
+      const sigEl = document.getElementById('doctor-portal-signaling-url');
+      if (sigEl) {
+        const sigUrl = typeof getMedPulseSignalingUrl === 'function' ? getMedPulseSignalingUrl() : (window.MEDPULSE_SIGNALING_URL || 'ws://localhost:8081');
+        sigEl.textContent = sigUrl + ' Configured';
+      }
+    })();
   </script>
 </body>
 </html>

@@ -312,7 +312,7 @@ async function registerUser(name, email, password, role = 'patient') {
   } catch (e) {
     return {
       success: false,
-      message: 'Unable to reach registration server. Please ensure the backend is running on http://localhost:8080.'
+      message: `Unable to reach registration server (${API_BASE}). Please verify the backend service is running and reachable.`
     };
   }
 }
@@ -342,7 +342,7 @@ async function loginUser(email, password) {
   } catch (e) {
     return {
       success: false,
-      message: 'Unable to reach the authentication server. Please ensure the backend is running on http://localhost:8080.'
+      message: `Unable to reach the authentication server (${API_BASE}). Please verify the backend service is running and reachable.`
     };
   }
 }
@@ -2521,7 +2521,7 @@ async function parseApiResponse(response) {
       success: false,
       ok: false,
       error: 'EMPTY_RESPONSE',
-      message: `API returned an empty response (HTTP ${response.status}). Ensure the Spring Boot backend is running on http://localhost:8080.`,
+      message: `API returned an empty response (HTTP ${response.status}). Please verify the backend API (${API_BASE}) is reachable.`,
       status: response.status
     };
   }
@@ -14110,7 +14110,7 @@ async function handleRoleLogin(event, targetRole) {
     }
   } catch (e) {
     if (errorEl) {
-      errorEl.textContent = 'Unable to reach authentication server. Please verify the backend is running on http://localhost:8080.';
+      errorEl.textContent = `Unable to reach authentication server (${API_BASE}). Please verify the backend service is running and reachable.`;
       errorEl.classList.remove('hidden');
     }
   }

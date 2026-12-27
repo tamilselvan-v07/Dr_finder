@@ -33,7 +33,8 @@ public class TelemedicineController {
     public ResponseEntity<ApiResponse<Map<String, Object>>> createPrescription(
             @RequestBody Map<String, Object> payload,
             Authentication authentication) {
-        String appointmentId = String.valueOf(payload.getOrDefault("appointmentId", "")).trim();
+        Object rawAppointmentId = payload != null ? payload.get("appointmentId") : null;
+        String appointmentId = rawAppointmentId == null ? "" : String.valueOf(rawAppointmentId).trim();
         if (appointmentId.isBlank()) {
             throw new IllegalArgumentException("appointmentId is required.");
         }
