@@ -3044,93 +3044,7 @@ function filterTelemedDoctorOptions() {
   `).join('');
 }
 
-function openTelemedBookingModal(docId) {
-  const currentUser = getCurrentUser();
-  if (!currentUser || !currentUser.id) {
-    showAppToast('Please log in to book a virtual teleconsultation.');
-    window.location.href = 'login.html';
-    return;
-  }
-
-  const modal = document.getElementById('telemed-modal');
-  if (!modal) return;
-
-  filterTelemedDoctorOptions();
-
-  if (docId) {
-    const docSelect = document.getElementById('telemed-doc-select');
-    if (docSelect) docSelect.value = docId;
-  }
-
-  const nameInput = document.getElementById('telemed-name');
-  if (nameInput && !nameInput.value) {
-    nameInput.value = currentUser.name || '';
-  }
-
-  const dateInput = document.getElementById('telemed-date');
-  if (dateInput && !dateInput.value) {
-    const today = new Date().toISOString().split('T')[0];
-    dateInput.value = today;
-  }
-
-  modal.classList.remove('hidden');
-}
-
-function closeTelemedBookingModal() {
-  const modal = document.getElementById('telemed-modal');
-  if (modal) modal.classList.add('hidden');
-}
-
-function submitTelemedBooking(event) {
-  event.preventDefault();
-  const currentUser = getCurrentUser();
-  if (!currentUser || !currentUser.id) {
-    showAppToast('Please log in to confirm teleconsultation.');
-    window.location.href = 'login.html';
-    return;
-  }
-
-  const dept = document.getElementById('telemed-dept')?.value || 'General Medicine';
-  const docId = document.getElementById('telemed-doc-select')?.value || '';
-  const date = document.getElementById('telemed-date')?.value || new Date().toISOString().split('T')[0];
-  const timeSlot = document.getElementById('telemed-slot-time')?.value || '10:00 AM - 10:30 AM';
-  const patientName = document.getElementById('telemed-name')?.value || currentUser.name || 'Patient';
-
-  const doc = DOCTORS.find(d => String(d.id) === String(docId)) || DOCTORS[0];
-
-  const apptObj = {
-    id: 'TELE-' + Date.now(),
-    docId: doc.id,
-    docName: doc.name,
-    specialty: dept,
-    hospital: doc.hospitalName,
-    date: date,
-    timeSlot: timeSlot,
-    patientName: patientName,
-    status: 'Scheduled',
-    createdAt: new Date().toISOString()
-  };
-
-  savePatientTeleconsultation(apptObj);
-
-  // Add Notification
-  try {
-    const notifs = getPatientNotifications();
-    notifs.unshift({
-      id: 'NOTIF-' + Date.now(),
-      title: 'Teleconsultation Booked',
-      message: `Virtual consultation confirmed with ${doc.name} for ${date} (${timeSlot}).`,
-      time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      read: false
-    });
-    localStorage.setItem(getUserStorageKey('medpulse_patient_notifications'), JSON.stringify(notifs));
-  } catch (e) {}
-
-  closeTelemedBookingModal();
-  renderMyTeleconsultations();
-
-  showAppToast(`✓ Virtual Teleconsultation successfully booked!\n\nDoctor: ${doc.name}\nSpecialty: ${dept}\nDate: ${date}\nSlot: ${timeSlot}\n\nYou can enter the room from "My Teleconsultations".`);
-}
+/* Teleconsultation booking modal functions are defined once in the Appointments section below. */
 
 /* ================= TELECONSULTATION ROOM ENGINE & ROUTING ================= */
 
@@ -11824,15 +11738,37 @@ function savePatientAppointment(appointmentData) {
     renderUpcomingAppointmentReminder();
   }
 
+  const apiPayload = {
+    docCode: String(appointmentData.docCode || appointmentData.doctorId || 'D1001'),
+    doctorName: appointmentData.doctorName,
+    department: appointmentData.department,
+    hospitalName: appointmentData.hospitalName,
+    district: appointmentData.district,
+    appointmentDate: appointmentData.appointmentDate,
+    timeSlot: appointmentData.timeSlot,
+    patientName: appointmentData.patientName,
+    patientPhone: appointmentData.patientPhone,
+    notes: appointmentData.notes || ''
+  };
+
   fetch(`${API_BASE}/appointments`, {
     method: 'POST',
     headers: getMedPulseAuthHeaders(),
-    body: JSON.stringify(appointmentData)
+    body: JSON.stringify(apiPayload)
   }).then(async (res) => {
     const data = await res.json().catch(() => null);
     if (!res.ok || !data || !data.success) {
       showAppToast((data && data.message) || `Appointment saved locally only (HTTP ${res.status}).`, 'warning');
       return;
+    }
+    if (data.data && data.data.id) {
+      const updated = getPatientAppointments();
+      const idx = updated.findIndex(a => String(a.id) === String(appointmentData.id));
+      if (idx >= 0) {
+        updated[idx].id = data.data.id;
+        updated[idx].tokenNumber = data.data.tokenNumber;
+        localStorage.setItem(getUserStorageKey('medpulse_patient_appointments'), JSON.stringify(updated));
+      }
     }
     console.log('Appointment persisted to MySQL via Spring Boot:', data.data?.id || appointmentData.id);
   }).catch(e => console.log('Backend save fallback to localStorage:', e));
@@ -11923,8 +11859,14 @@ function openTelemedBookingModal(docId) {
     document.body.appendChild(modal);
   }
 
+  if (typeof filterTelemedDoctorOptions === 'function' && document.getElementById('telemed-doc-select')) {
+    filterTelemedDoctorOptions();
+  }
+
   if (docId) {
     modal.dataset.docId = docId;
+    const docSelect = document.getElementById('telemed-doc-select');
+    if (docSelect) docSelect.value = docId;
     const doc = DOCTORS.find(d => String(d.id) === String(docId));
     if (doc) {
       modal.dataset.docName = doc.name;
@@ -11945,6 +11887,12 @@ function openTelemedBookingModal(docId) {
     delete modal.dataset.docName;
     delete modal.dataset.hospitalName;
     delete modal.dataset.districtName;
+  }
+
+  const currentUser = getCurrentUser();
+  const nameInput = document.getElementById('telemed-name');
+  if (nameInput && !nameInput.value && currentUser && currentUser.name) {
+    nameInput.value = currentUser.name;
   }
 
   const dateInput = document.getElementById('telemed-date');
@@ -12018,29 +11966,40 @@ function submitTelemedBooking(e) {
   }
 
   // Identify Doctor & Hospital details
-  let docId = modal?.dataset?.docId || null;
+  const docSelectEl = document.getElementById('telemed-doc-select');
+  let docCode = (docSelectEl && docSelectEl.value) ? docSelectEl.value.trim() : (modal?.dataset?.docId || null);
   let docName = modal?.dataset?.docName || null;
   let hospitalName = modal?.dataset?.hospitalName || null;
   let districtName = modal?.dataset?.districtName || null;
 
+  if (docCode && !docName) {
+    const selectedDoc = DOCTORS.find(d => String(d.id) === String(docCode) || String(d.docCode || '') === String(docCode));
+    if (selectedDoc) {
+      docCode = selectedDoc.docCode || selectedDoc.id;
+      docName = selectedDoc.name;
+      hospitalName = selectedDoc.hospitalName;
+      districtName = selectedDoc.districtName;
+    }
+  }
+
   if (!docName) {
     const match = DOCTORS.find(d => d.dept.toLowerCase().includes(dept.toLowerCase()) || dept.toLowerCase().includes(d.dept.toLowerCase()));
     if (match) {
-      docId = match.id;
+      docCode = match.docCode || match.id;
       docName = match.name;
       hospitalName = match.hospitalName;
       districtName = match.districtName;
     } else {
+      docCode = docCode || 'D1001';
       docName = 'Specialist Duty Clinician';
       hospitalName = 'Government Medical Center Hub';
       districtName = 'Tamil Nadu';
     }
   }
 
-  const appointmentId = 'APT_' + Math.floor(100000 + Math.random() * 900000);
   const appointmentData = {
-    id: appointmentId,
-    doctorId: docId || 'D1001',
+    id: 'APT_' + Math.floor(100000 + Math.random() * 900000),
+    docCode: String(docCode || 'D1001'),
     doctorName: docName,
     department: dept,
     hospitalName: hospitalName || 'Government Medical Center',
@@ -12048,13 +12007,29 @@ function submitTelemedBooking(e) {
     appointmentDate: appointmentDate,
     timeSlot: slotTime,
     patientName: patientName,
-    patientPhone: patientPhone,
+    patientPhone: patientPhone.replace(/[\s-]/g, ''),
     notes: abhaAddress ? `ABHA: ${abhaAddress}` : '',
     timestamp: new Date().toLocaleString(),
     status: 'PENDING'
   };
 
   savePatientAppointment(appointmentData);
+
+  if (typeof savePatientTeleconsultation === 'function' && docSelectEl) {
+    savePatientTeleconsultation({
+      id: appointmentData.id,
+      docId: appointmentData.docCode,
+      docName: appointmentData.doctorName,
+      specialty: appointmentData.department,
+      hospital: appointmentData.hospitalName,
+      date: appointmentData.appointmentDate,
+      timeSlot: appointmentData.timeSlot,
+      patientName: appointmentData.patientName,
+      status: 'Scheduled',
+      createdAt: new Date().toISOString()
+    });
+    if (typeof renderMyTeleconsultations === 'function') renderMyTeleconsultations();
+  }
 
   if (document.getElementById('patient-appointments-modal') && !document.getElementById('patient-appointments-modal').classList.contains('hidden')) {
     renderPatientAppointmentsList();
@@ -12537,87 +12512,68 @@ function renderPatientAppointmentsList() {
 
 /* ================= ADMIN APPOINTMENTS DESK MANAGEMENT ================= */
 function renderAdminAppointmentsTable() {
-  const tbody = document.getElementById('admin-appointments-table-body');
-  if (!tbody) return;
+  const darkTbody = document.getElementById('admin-appointments-table-body');
+  const lightTbody = document.getElementById('adminAppointmentsTableBody');
+  if (!darkTbody && !lightTbody) return;
 
   const appointments = getPatientAppointments();
 
-  if (!Array.isArray(appointments) || appointments.length === 0) {
-    tbody.innerHTML = `
-      <tr>
-        <td colspan="7" class="p-8 text-center text-muted">
-          <i class="fa-solid fa-folder-open text-2xl mb-2 text-muted"></i>
-          <p class="text-xs font-bold">No patient appointments recorded in system.</p>
-        </td>
-      </tr>
-    `;
-    return;
+  if (darkTbody) {
+    if (!Array.isArray(appointments) || appointments.length === 0) {
+      darkTbody.innerHTML = `
+        <tr>
+          <td colspan="7" class="p-8 text-center text-muted">
+            <i class="fa-solid fa-folder-open text-2xl mb-2 text-muted"></i>
+            <p class="text-xs font-bold">No patient appointments recorded in system.</p>
+          </td>
+        </tr>
+      `;
+    } else {
+      darkTbody.innerHTML = appointments.map(apt => {
+        const status = apt.status || 'PENDING';
+        let statusBadgeClass = 'bg-amber-500/20 text-amber-400 border-amber-500/30';
+        let statusSymbol = '🟡';
+        if (status === 'CONFIRMED') { statusBadgeClass = 'bg-blue-500/20 text-blue-400 border-blue-500/30'; statusSymbol = '🔵'; }
+        else if (status === 'COMPLETED') { statusBadgeClass = 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30'; statusSymbol = '🟢'; }
+        else if (status === 'CANCELLED') { statusBadgeClass = 'bg-red-500/20 text-red-400 border-red-500/30'; statusSymbol = '🔴'; }
+        const isPending = status === 'PENDING';
+        const isConfirmed = status === 'CONFIRMED';
+        const safeId = escapeHtml(apt.id);
+        return `
+          <tr class="hover:bg-input/30 transition-all">
+            <td class="p-4 font-mono font-bold text-emerald-400">${safeId}</td>
+            <td class="p-4"><div class="font-bold text-main">${escapeHtml(apt.patientName || 'Patient')}</div><div class="text-[11px] text-muted">${escapeHtml(apt.patientPhone || 'N/A')}</div></td>
+            <td class="p-4"><div class="font-semibold text-main">${escapeHtml(apt.doctorName || 'Specialist')}</div><div class="text-[11px] text-muted">${escapeHtml(apt.department || '')}</div></td>
+            <td class="p-4">${escapeHtml(apt.hospitalName || 'Govt Center')}</td>
+            <td class="p-4 font-mono"><div>${escapeHtml(apt.appointmentDate || '')}</div><div class="text-[11px] text-muted">${escapeHtml(apt.timeSlot || '')}</div></td>
+            <td class="p-4"><span class="px-2.5 py-1 rounded-full text-[10px] font-bold border ${statusBadgeClass}">${statusSymbol} ${escapeHtml(status)}</span></td>
+            <td class="p-4 text-right"><div class="flex items-center justify-end gap-1.5">${
+              isPending ? `<button onclick="updateAppointmentStatus('${safeId}', 'CONFIRMED')" class="px-2.5 py-1 rounded-lg bg-blue-500/15 text-blue-400 border border-blue-500/30 font-bold hover:bg-blue-500 hover:text-white transition-all text-[11px]">Confirm</button><button onclick="updateAppointmentStatus('${safeId}', 'CANCELLED')" class="px-2.5 py-1 rounded-lg bg-red-500/15 text-red-400 border border-red-500/30 font-bold hover:bg-red-500 hover:text-white transition-all text-[11px]">Cancel</button>`
+              : isConfirmed ? `<button onclick="updateAppointmentStatus('${safeId}', 'COMPLETED')" class="px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 font-bold hover:bg-emerald-500 hover:text-slate-950 transition-all text-[11px]">Mark Complete</button><button onclick="updateAppointmentStatus('${safeId}', 'CANCELLED')" class="px-2.5 py-1 rounded-lg bg-red-500/15 text-red-400 border border-red-500/30 font-bold hover:bg-red-500 hover:text-white transition-all text-[11px]">Cancel</button>`
+              : `<span class="text-muted text-[11px] italic">Finalized</span>`
+            }</div></td>
+          </tr>
+        `;
+      }).join('');
+    }
   }
 
-  tbody.innerHTML = appointments.map(apt => {
-    const status = apt.status || 'PENDING';
-    let statusBadgeClass = 'bg-amber-500/20 text-amber-400 border-amber-500/30';
-    let statusSymbol = '🟡';
-
-    if (status === 'CONFIRMED') {
-      statusBadgeClass = 'bg-blue-500/20 text-blue-400 border-blue-500/30';
-      statusSymbol = '🔵';
-    } else if (status === 'COMPLETED') {
-      statusBadgeClass = 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30';
-      statusSymbol = '🟢';
-    } else if (status === 'CANCELLED') {
-      statusBadgeClass = 'bg-red-500/20 text-red-400 border-red-500/30';
-      statusSymbol = '🔴';
+  if (lightTbody) {
+    if (!Array.isArray(appointments) || appointments.length === 0) {
+      lightTbody.innerHTML = `<tr><td colspan="6" class="p-6 text-center text-slate-500 text-xs font-semibold">No appointments synced yet.</td></tr>`;
+    } else {
+      lightTbody.innerHTML = appointments.map(apt => `
+        <tr class="hover:bg-slate-50 transition">
+          <td class="p-3 font-mono font-bold text-amber-700">${escapeHtml(apt.id)}</td>
+          <td class="p-3 font-bold text-slate-900">${escapeHtml(apt.patientName || 'Patient')}</td>
+          <td class="p-3 text-slate-700">${escapeHtml(apt.doctorName || 'Specialist')}${apt.docCode ? ' (' + escapeHtml(apt.docCode) + ')' : ''}</td>
+          <td class="p-3 text-slate-600">${escapeHtml(apt.hospitalName || 'Govt Center')}</td>
+          <td class="p-3 text-slate-600">${escapeHtml(apt.appointmentDate || '')} ${escapeHtml(apt.timeSlot || '')}</td>
+          <td class="p-3"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200">${escapeHtml(apt.status || 'PENDING')}</span></td>
+        </tr>
+      `).join('');
     }
-
-    const isPending = status === 'PENDING';
-    const isConfirmed = status === 'CONFIRMED';
-
-    return `
-      <tr class="hover:bg-input/30 transition-all">
-        <td class="p-4 font-mono font-bold text-emerald-400">${apt.id}</td>
-        <td class="p-4">
-          <div class="font-bold text-main">${apt.patientName || 'Patient'}</div>
-          <div class="text-[11px] text-muted">${apt.patientPhone || 'N/A'}</div>
-        </td>
-        <td class="p-4">
-          <div class="font-semibold text-main">${apt.doctorName || 'Specialist'}</div>
-          <div class="text-[11px] text-muted">${apt.department || ''}</div>
-        </td>
-        <td class="p-4">${apt.hospitalName || 'Govt Center'}</td>
-        <td class="p-4 font-mono">
-          <div>${apt.appointmentDate}</div>
-          <div class="text-[11px] text-muted">${apt.timeSlot}</div>
-        </td>
-        <td class="p-4">
-          <span class="px-2.5 py-1 rounded-full text-[10px] font-bold border ${statusBadgeClass}">
-            ${statusSymbol} ${status}
-          </span>
-        </td>
-        <td class="p-4 text-right">
-          <div class="flex items-center justify-end gap-1.5">
-            ${isPending ? `
-              <button onclick="updateAppointmentStatus('${apt.id}', 'CONFIRMED')" class="px-2.5 py-1 rounded-lg bg-blue-500/15 text-blue-400 border border-blue-500/30 font-bold hover:bg-blue-500 hover:text-white transition-all text-[11px]">
-                Confirm
-              </button>
-              <button onclick="updateAppointmentStatus('${apt.id}', 'CANCELLED')" class="px-2.5 py-1 rounded-lg bg-red-500/15 text-red-400 border border-red-500/30 font-bold hover:bg-red-500 hover:text-white transition-all text-[11px]">
-                Cancel
-              </button>
-            ` : isConfirmed ? `
-              <button onclick="updateAppointmentStatus('${apt.id}', 'COMPLETED')" class="px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 font-bold hover:bg-emerald-500 hover:text-slate-950 transition-all text-[11px]">
-                Mark Complete
-              </button>
-              <button onclick="updateAppointmentStatus('${apt.id}', 'CANCELLED')" class="px-2.5 py-1 rounded-lg bg-red-500/15 text-red-400 border border-red-500/30 font-bold hover:bg-red-500 hover:text-white transition-all text-[11px]">
-                Cancel
-              </button>
-            ` : `
-              <span class="text-muted text-[11px] italic">Finalized</span>
-            `}
-          </div>
-        </td>
-      </tr>
-    `;
-  }).join('');
+  }
 }
 
 /* ================= PATIENT APPOINTMENT RESCHEDULING ENGINE ================= */
@@ -13914,27 +13870,7 @@ function renderAdminPatientsTable() {
   `).join('');
 }
 
-function renderAdminAppointmentsTable() {
-  const tbody = document.getElementById('adminAppointmentsTableBody');
-  if (!tbody) return;
-
-  const apps = [
-    { id: 'APP_1001', patient: 'Karthik Subramanian', doctor: 'Dr. Tamilselvan V (DOC_101)', facility: 'Rajiv Gandhi GH, Chennai', date: 'Today, 10:30 AM', status: 'CONFIRMED' },
-    { id: 'APP_1002', patient: 'Meena Lakshmi', doctor: 'Dr. Rashid D (DOC_103)', facility: 'Coimbatore Medical College GH', date: 'Today, 11:15 AM', status: 'RINGING' },
-    { id: 'APP_1003', patient: 'Senthil Kumar', doctor: 'Dr. Vignesh N (DOC_104)', facility: 'Government Rajaji GH, Madurai', date: 'Tomorrow, 02:00 PM', status: 'SCHEDULED' }
-  ];
-
-  tbody.innerHTML = apps.map(a => `
-    <tr class="hover:bg-slate-50 transition">
-      <td class="p-3 font-mono font-bold text-amber-700">${a.id}</td>
-      <td class="p-3 font-bold text-slate-900">${a.patient}</td>
-      <td class="p-3 text-slate-700">${a.doctor}</td>
-      <td class="p-3 text-slate-600">${a.facility}</td>
-      <td class="p-3 text-slate-600">${a.date}</td>
-      <td class="p-3"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200">${a.status}</span></td>
-    </tr>
-  `).join('');
-}
+/* Duplicate mock renderAdminAppointmentsTable removed; unified version lives above. */
 
 function renderAdminUsersTable() {
   const tbody = document.getElementById('adminUsersTableBody');
