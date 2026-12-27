@@ -7,11 +7,11 @@ A full-stack healthcare outpatient finder, appointment queue, blood bank locator
 ```text
 Dr_finder/
 ├── frontend/     # HTML / CSS / JS web app (patient, doctor, nurse, admin portals)
-├── backend/      # Java Spring Boot 3 REST API (JWT + Spring Security + JPA + MySQL)
-├── signaling/    # Optional Node.js WebSocket signaling server for WebRTC video calls
-├── archive/      # Preserved legacy stacks (PHP, mock Laravel, Android wrappers, backups)
+├── backend/      # Java Spring Boot 3 REST API (JWT + Security + JPA + MySQL + Swagger)
+├── signaling/    # Optional Node.js JWT-protected WebRTC signaling server
 ├── .env.example
-└── .gitignore
+├── .gitignore
+└── README.md
 ```
 
 ## Service Ports
@@ -125,7 +125,6 @@ node --check frontend/app.js
 node --check signaling/telemed_signaling_server.js
 ```
 
-## Git History & Legacy Archive
+## Git History
 
-- Pre-cleanup safety snapshot branch: `backup/pre-cleanup`
-- Previous PHP, mock Laravel, Android WebView wrappers, raw Excel data, and compiled APKs are safely preserved under `archive/` (heavy binaries/secrets are gitignored).
+- Pre-cleanup legacy snapshot (PHP, mock Laravel, Android wrappers, spreadsheet data) is preserved on branch `backup/pre-cleanup`.

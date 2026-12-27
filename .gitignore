@@ -1,7 +1,6 @@
 # Dependencies
 node_modules/
 npm-debug.log*
-vendor/
 
 # Compiled Java / Maven / Spring Boot artifacts
 target/
@@ -10,26 +9,7 @@ target/
 *.ear
 *.jar
 
-# Android / Gradle / Compiled APKs
-dist/
-archive/dist-builds/
-*.apk
-*.aab
-*.idsig
-*.keystore
-*.jks
-mobile/.gradle/
-mobile/build/
-mobile/*/build/
-mobile/local.properties
-mobile/*/google-services.json
-archive/mobile-legacy/.gradle/
-archive/mobile-legacy/build/
-archive/mobile-legacy/*/build/
-archive/mobile-legacy/local.properties
-archive/mobile-legacy/*/google-services.json
-
-# Environment & Secrets (keep .env.example templates)
+# Environment & Secrets (keep .env.example template)
 .env
 .env.*
 **/.env
@@ -37,21 +17,16 @@ archive/mobile-legacy/*/google-services.json
 !.env.example
 !**/.env.example
 
-# Session JSONs & Runtime Storage
-*sessions*.json
-medpulse_auth_sessions.json
-backend/app/storage/*.json
-archive/backend-mock/app/storage/*.json
-archive/backend-mock/storage/logs/*
-archive/backend-mock/storage/framework/cache/*
-archive/backend-mock/storage/framework/sessions/*
-archive/backend-mock/storage/framework/views/*
-
-# Backups & Logs
+# Build Binaries, Backups & Runtime Files
+*.apk
+*.aab
+*.idsig
+*.keystore
+*.jks
 *.backup*
 *.bak
-archive/backups/
 *.log
+*sessions*.json
 
 # OS / Editor Noise
 .DS_Store
