@@ -44,6 +44,7 @@ Requires JDK 21+ (Maven Wrapper downloads Maven 3.9.9 automatically on first run
 cd backend
 $env:JWT_SECRET="REPLACE_WITH_A_RANDOM_SECRET_AT_LEAST_32_BYTES_LONG"
 $env:DB_PASSWORD="YOUR_MYSQL_ROOT_PASSWORD"
+$env:APP_SEED_ENABLED="true"
 .\mvnw.cmd spring-boot:run
 ```
 
@@ -64,7 +65,7 @@ chmod +x mvnw
 | `DB_USERNAME` | `root` | MySQL username |
 | `DB_PASSWORD` | *(empty)* | MySQL password |
 | `JWT_SECRET` | **Required** (no default) | HS256 signing secret (min 32 bytes; shared with `signaling/`) |
-| `APP_SEED_ENABLED` | `true` | Seeds default dev accounts when `users` table is empty |
+| `APP_SEED_ENABLED` | `false` | Set `true` in local dev to seed default accounts when `users` table is empty |
 
 #### Default Dev Login Accounts (Seeded Automatically on Empty DB)
 

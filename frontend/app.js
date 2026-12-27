@@ -285,34 +285,36 @@ function saveRegisteredUsers(users) {
   } catch (e) {}
 }
 
-function registerUser(name, email, password, role = 'patient') {
+async function registerUser(name, email, password, role = 'patient') {
   const cleanEmail = (email || '').trim().toLowerCase();
   const cleanName = (name || '').trim();
-  
+
   if (!cleanName || !cleanEmail || !password) {
     return { success: false, message: 'All fields are required.' };
   }
 
-  const users = getRegisteredUsers();
-  const existing = users.find(u => (u.email || '').toLowerCase() === cleanEmail);
-  if (existing) {
-    return { success: false, message: 'An account with this email address already exists.' };
+  try {
+    const response = await fetch(`${API_BASE}/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ fullName: cleanName, email: cleanEmail, password: password })
+    });
+    const result = await response.json().catch(() => null);
+    if (!response.ok || !result || !result.success || !result.data || !result.data.token || !result.data.user) {
+      return {
+        success: false,
+        message: (result && result.message) || 'Registration failed. Email may already be in use.'
+      };
+    }
+
+    setAuthSession(result.data.token, result.data.user);
+    return { success: true, user: getCurrentUser() };
+  } catch (e) {
+    return {
+      success: false,
+      message: 'Unable to reach registration server. Please ensure the backend is running on http://localhost:8080.'
+    };
   }
-
-  const newUser = {
-    id: (role === 'doctor' ? 'DOC_' : role === 'nurse' ? 'NUR_' : role === 'admin' ? 'ADMIN_' : 'USR_') + Date.now() + '_' + Math.floor(Math.random() * 1000),
-    name: cleanName,
-    email: cleanEmail,
-    password: password,
-    role: role.toLowerCase(),
-    createdAt: new Date().toISOString()
-  };
-
-  users.push(newUser);
-  saveRegisteredUsers(users);
-  setCurrentUser(newUser);
-  migrateLegacyPatientData(newUser.id);
-  return { success: true, user: newUser };
 }
 
 async function loginUser(email, password) {
@@ -356,29 +358,9 @@ function getUserStorageKey(baseKey) {
 }
 
 function migrateLegacyPatientData(userId) {
-  if (!userId) return;
-  const patientKeys = [
-    'medpulse_patient_profile',
-    'medpulse_patient_medicines',
-    'medpulse_patient_medicine_adherence',
-    'medpulse_patient_documents',
-    'medpulse_patient_appointments',
-    'medpulse_patient_tokens',
-    'medpulse_patient_notifications',
-    'medpulse_patient_backup_metadata',
-    'medpulse_patient_audit_log',
-    'medpulse_patient_data_snapshots'
-  ];
-
-  patientKeys.forEach(baseKey => {
-    const userKey = `${baseKey}_${userId}`;
-    const userVal = localStorage.getItem(userKey);
-    const legacyVal = localStorage.getItem(baseKey);
-
-    if (!userVal && legacyVal) {
-      localStorage.setItem(userKey, legacyVal);
-    }
-  });
+  // Disabled intentionally: copying unscoped legacy keys into a newly authenticated
+  // user's namespace risks leaking another user's PHI on shared browsers.
+  void userId;
 }
 
 function toggleUserDropdown() {
@@ -2371,8 +2353,8 @@ const teleconsultationService = {
   },
 
   getAuthHeader() {
-    const user = getCurrentUser();
-    return user ? JSON.stringify(user) : '';
+    const token = getAuthToken();
+    return token ? `Bearer ${token}` : '';
   },
 
   async createConsultation(data) {
@@ -2381,10 +2363,7 @@ const teleconsultationService = {
     try {
       const res = await fetch(`${this.apiEndpoint}?action=create_consultation`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-MedPulse-Auth': this.getAuthHeader()
-        },
+        headers: getMedPulseAuthHeaders(),
         body: JSON.stringify(data)
       });
       const json = await parseApiResponse(res);
@@ -2405,7 +2384,7 @@ const teleconsultationService = {
     telemedAuditLogger.log('CONSULTATIONS_VIEWED', {});
     try {
       const res = await fetch(`${this.apiEndpoint}?action=get_my_consultations`, {
-        headers: { 'X-MedPulse-Auth': this.getAuthHeader() }
+        headers: getMedPulseAuthHeaders()
       });
       const json = await parseApiResponse(res);
       if (json && (json.success || json.ok) && Array.isArray(json.data)) {
@@ -2427,7 +2406,7 @@ const teleconsultationService = {
 
     try {
       const res = await fetch(`${this.apiEndpoint}?action=get_consultation_details&appointmentId=${appointmentId}`, {
-        headers: { 'X-MedPulse-Auth': this.getAuthHeader() }
+        headers: getMedPulseAuthHeaders()
       });
       const json = await parseApiResponse(res);
       if (json && (json.success || json.ok) && json.data) {
@@ -2446,10 +2425,7 @@ const teleconsultationService = {
     try {
       const res = await fetch(`${this.apiEndpoint}?action=send_chat_message`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-MedPulse-Auth': this.getAuthHeader()
-        },
+        headers: getMedPulseAuthHeaders(),
         body: JSON.stringify({ appointmentId, message: text })
       });
       await parseApiResponse(res);
@@ -2475,10 +2451,7 @@ const teleconsultationService = {
     try {
       const res = await fetch(`${this.apiEndpoint}?action=create_prescription`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-MedPulse-Auth': this.getAuthHeader()
-        },
+        headers: getMedPulseAuthHeaders(),
         body: JSON.stringify({ appointmentId, diagnosis, medicines })
       });
       await parseApiResponse(res);
@@ -2502,7 +2475,7 @@ const teleconsultationService = {
   async getPatientMobileStatus() {
     try {
       const res = await fetch(`${this.apiEndpoint}?action=get_patient_mobile_status`, {
-        headers: { 'X-MedPulse-Auth': this.getAuthHeader() }
+        headers: getMedPulseAuthHeaders()
       });
       const json = await parseApiResponse(res);
       if (json && (json.success || json.ok)) return json.data;
@@ -2514,10 +2487,7 @@ const teleconsultationService = {
     try {
       const res = await fetch(`${this.apiEndpoint}?action=send_patient_otp`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-MedPulse-Auth': this.getAuthHeader()
-        },
+        headers: getMedPulseAuthHeaders(),
         body: JSON.stringify({ mobileNumber })
       });
       return await parseApiResponse(res);
@@ -2530,10 +2500,7 @@ const teleconsultationService = {
     try {
       const res = await fetch(`${this.apiEndpoint}?action=verify_patient_otp`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-MedPulse-Auth': this.getAuthHeader()
-        },
+        headers: getMedPulseAuthHeaders(),
         body: JSON.stringify({ otp })
       });
       return await parseApiResponse(res);
@@ -2546,10 +2513,7 @@ const teleconsultationService = {
     try {
       const res = await fetch(`${this.apiEndpoint}?action=initiate_phone_call`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-MedPulse-Auth': this.getAuthHeader()
-        },
+        headers: getMedPulseAuthHeaders(),
         body: JSON.stringify({ appointmentId, doctorId })
       });
       return await parseApiResponse(res);
@@ -2566,15 +2530,15 @@ const videoCallService = {
   },
 
   getAuthHeader() {
-    const user = getCurrentUser();
-    return user ? JSON.stringify(user) : '';
+    const token = getAuthToken();
+    return token ? `Bearer ${token}` : '';
   },
 
   async registerDevice(deviceId, platform = 'web', pushToken = '') {
     try {
       const res = await fetch(`${this.apiEndpoint}?action=register_device`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-MedPulse-Auth': this.getAuthHeader() },
+        headers: getMedPulseAuthHeaders(),
         body: JSON.stringify({ deviceId, platform, pushToken })
       });
       return await parseApiResponse(res);
@@ -2587,7 +2551,7 @@ const videoCallService = {
     try {
       const res = await fetch(`${this.apiEndpoint}?action=unregister_device`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-MedPulse-Auth': this.getAuthHeader() },
+        headers: getMedPulseAuthHeaders(),
         body: JSON.stringify({ deviceId })
       });
       return await parseApiResponse(res);
@@ -2600,7 +2564,7 @@ const videoCallService = {
     try {
       const res = await fetch(`${this.apiEndpoint}?action=lookup_contact`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-MedPulse-Auth': this.getAuthHeader() },
+        headers: getMedPulseAuthHeaders(),
         body: JSON.stringify({ query })
       });
       return await parseApiResponse(res);
@@ -2613,7 +2577,7 @@ const videoCallService = {
     try {
       const res = await fetch(`${this.apiEndpoint}?action=create_video_call`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-MedPulse-Auth': this.getAuthHeader() },
+        headers: getMedPulseAuthHeaders(),
         body: JSON.stringify({ recipientUserId, consultationId, callType })
       });
       return await parseApiResponse(res);
@@ -2625,7 +2589,7 @@ const videoCallService = {
   async getIncomingVideoCalls() {
     try {
       const res = await fetch(`${this.apiEndpoint}?action=get_incoming_video_calls`, {
-        headers: { 'X-MedPulse-Auth': this.getAuthHeader() }
+        headers: getMedPulseAuthHeaders()
       });
       return await parseApiResponse(res);
     } catch (e) {
@@ -2637,7 +2601,7 @@ const videoCallService = {
     try {
       const res = await fetch(`${this.apiEndpoint}?action=accept_video_call`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-MedPulse-Auth': this.getAuthHeader() },
+        headers: getMedPulseAuthHeaders(),
         body: JSON.stringify({ callId })
       });
       return await parseApiResponse(res);
@@ -2650,7 +2614,7 @@ const videoCallService = {
     try {
       const res = await fetch(`${this.apiEndpoint}?action=reject_video_call`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-MedPulse-Auth': this.getAuthHeader() },
+        headers: getMedPulseAuthHeaders(),
         body: JSON.stringify({ callId })
       });
       return await parseApiResponse(res);
@@ -2663,7 +2627,7 @@ const videoCallService = {
     try {
       const res = await fetch(`${this.apiEndpoint}?action=cancel_video_call`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-MedPulse-Auth': this.getAuthHeader() },
+        headers: getMedPulseAuthHeaders(),
         body: JSON.stringify({ callId })
       });
       return await parseApiResponse(res);
@@ -2676,7 +2640,7 @@ const videoCallService = {
     try {
       const res = await fetch(`${this.apiEndpoint}?action=end_video_call`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-MedPulse-Auth': this.getAuthHeader() },
+        headers: getMedPulseAuthHeaders(),
         body: JSON.stringify({ callId })
       });
       return await parseApiResponse(res);
@@ -2689,7 +2653,7 @@ const videoCallService = {
     try {
       const res = await fetch(`${this.apiEndpoint}?action=authorize_video_room`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-MedPulse-Auth': this.getAuthHeader() },
+        headers: getMedPulseAuthHeaders(),
         body: JSON.stringify({ callId })
       });
       return await parseApiResponse(res);
@@ -6836,7 +6800,7 @@ function mergePatientBackupData(backupData, customResolutions) {
 
   const snapshot = {};
   targetKeys.forEach(k => {
-    snapshot[k] = localStorage.getItem(k);
+    snapshot[k] = localStorage.getItem(getUserStorageKey(k));
   });
 
   try {
@@ -6931,8 +6895,8 @@ function mergePatientBackupData(backupData, customResolutions) {
     console.error('Error during merge! Rolling back from in-memory snapshot...', e);
     try {
       targetKeys.forEach(k => {
-        if (snapshot[k] !== null) localStorage.setItem(k, snapshot[k]);
-        else localStorage.removeItem(k);
+        if (snapshot[k] !== null) localStorage.setItem(getUserStorageKey(k), snapshot[k]);
+        else localStorage.removeItem(getUserStorageKey(k));
       });
     } catch (rbErr) {
       console.error('Rollback error:', rbErr);
@@ -7179,7 +7143,7 @@ function resetAllPatientData() {
       'medpulse_patient_medicine_adherence'
     ];
 
-    keys.forEach(k => localStorage.removeItem(k));
+    keys.forEach(k => localStorage.removeItem(getUserStorageKey(k)));
 
     if (typeof savePatientAuditEntry === 'function') {
       savePatientAuditEntry({
@@ -8446,7 +8410,7 @@ function restorePatientDataSnapshot(snapshotId) {
 
   const inMemoryCopy = {};
   targetKeys.forEach(k => {
-    inMemoryCopy[k] = localStorage.getItem(k);
+    inMemoryCopy[k] = localStorage.getItem(getUserStorageKey(k));
   });
 
   try {
@@ -8503,8 +8467,8 @@ function restorePatientDataSnapshot(snapshotId) {
     console.error('Error during snapshot restore! Rolling back from in-memory copy...', e);
     try {
       targetKeys.forEach(k => {
-        if (inMemoryCopy[k] !== null) localStorage.setItem(k, inMemoryCopy[k]);
-        else localStorage.removeItem(k);
+        if (inMemoryCopy[k] !== null) localStorage.setItem(getUserStorageKey(k), inMemoryCopy[k]);
+        else localStorage.removeItem(getUserStorageKey(k));
       });
     } catch (rbErr) {
       console.error('Rollback error:', rbErr);
@@ -11864,8 +11828,13 @@ function savePatientAppointment(appointmentData) {
     method: 'POST',
     headers: getMedPulseAuthHeaders(),
     body: JSON.stringify(appointmentData)
-  }).then(res => res.json()).then(data => {
-    if (data && (data.success || data.id)) console.log('Appointment persisted to MySQL via Spring Boot:', appointmentData.id);
+  }).then(async (res) => {
+    const data = await res.json().catch(() => null);
+    if (!res.ok || !data || !data.success) {
+      showAppToast((data && data.message) || `Appointment saved locally only (HTTP ${res.status}).`, 'warning');
+      return;
+    }
+    console.log('Appointment persisted to MySQL via Spring Boot:', data.data?.id || appointmentData.id);
   }).catch(e => console.log('Backend save fallback to localStorage:', e));
 
   return appointments;
@@ -12365,7 +12334,7 @@ async function lookupPatientAppointmentsByPhone(event) {
       return;
     }
 
-    const fetchedAppts = data.appointments || [];
+    const fetchedAppts = Array.isArray(data.data) ? data.data : (Array.isArray(data.appointments) ? data.appointments : []);
     if (fetchedAppts.length === 0) {
       showAppToast(`No appointments found in database for mobile number ${cleanPhone}.`);
       return;
@@ -12956,38 +12925,10 @@ const DISTRICT_PIN_MAP = {
 
 function handleAdminLogin(e) {
   if (e) e.preventDefault();
-  const districtSelect = document.getElementById('admin-login-district');
-  const pinInput = document.getElementById('admin-login-pin');
-
-  const district = districtSelect ? districtSelect.value : '';
-  const pin = pinInput ? pinInput.value.trim().toUpperCase() : '';
-
-  if (!district) {
-    showAuthToast('Please select your assigned Tamil Nadu district.', 'error');
-    return;
-  }
-
-  const expectedPin = DISTRICT_PIN_MAP[district];
-  const isMaster = (pin === 'ADMIN123' || pin === 'TN100');
-
-  if (pin === expectedPin || isMaster) {
-    const sessionData = {
-      loggedIn: true,
-      district: district,
-      pin: pin,
-      isMaster: isMaster,
-      loginTime: Date.now()
-    };
-    sessionStorage.setItem('medpulse_admin_session', JSON.stringify(sessionData));
-    
-    showAuthToast(`✓ Authenticated for ${isMaster ? 'Statewide Master Admin' : district + ' District'} Desk`, 'success');
-    
-    setTimeout(() => {
-      window.location.href = 'admin.html';
-    }, 800);
-  } else {
-    showAuthToast(`✕ Invalid Staff PIN for ${district}. Expected format e.g. ${expectedPin || 'TN23'}.`, 'error');
-  }
+  showAuthToast('Please sign in with your administrator email and password.', 'info');
+  setTimeout(() => {
+    window.location.href = 'admin_login.html';
+  }, 400);
 }
 
 function showAuthToast(msg, type) {
@@ -13010,8 +12951,7 @@ function getAdminSession() {
 }
 
 function logoutAdminSession() {
-  sessionStorage.removeItem('medpulse_admin_session');
-  window.location.href = 'login.html';
+  handleRoleLogout();
 }
 
 function checkAdminSession() {
@@ -14193,18 +14133,21 @@ function openAddDoctorModal() {
     }
 
     try {
-      await fetch(`${API_BASE}/admin/doctors`, {
+      const res = await fetch(`${API_BASE}/admin/doctors`, {
         method: 'POST',
         headers: getMedPulseAuthHeaders(),
         body: JSON.stringify({ docCode: id, doctorName: name, email, department: specialty, hospitalName: hospital, district, password: pass })
       });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data || !data.success) {
+        showAdminModalError((data && data.message) || `Failed to create doctor (HTTP ${res.status}).`);
+        return;
+      }
       closeAdminModal();
       showAdminToast(`✓ Doctor account ${name} created successfully with role=doctor.`);
       if (typeof renderAdminDoctorsTable === 'function') renderAdminDoctorsTable();
     } catch (e) {
-      closeAdminModal();
-      showAdminToast(`✓ Doctor account ${name} created successfully.`);
-      if (typeof renderAdminDoctorsTable === 'function') renderAdminDoctorsTable();
+      showAdminModalError('Unable to reach backend server. Doctor account was not created.');
     }
   });
 }
@@ -14415,16 +14358,20 @@ function openResetPasswordInModal(accountRole, accountId) {
 
     try {
       const endpointRole = accountRole === 'doctor' ? 'doctors' : (accountRole === 'nurse' ? 'nurses' : 'admins');
-      await fetch(`${API_BASE}/admin/${endpointRole}/${encodeURIComponent(accountId)}/reset-password`, {
+      const res = await fetch(`${API_BASE}/admin/${endpointRole}/${encodeURIComponent(accountId)}/reset-password`, {
         method: 'POST',
         headers: getMedPulseAuthHeaders(),
         body: JSON.stringify({ newPassword: p1 })
       });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data || !data.success) {
+        showAdminModalError((data && data.message) || `Password reset failed (HTTP ${res.status}).`);
+        return;
+      }
       closeAdminModal();
       showAdminToast(`✓ Password for ${accountId} successfully reset and hashed server-side.`);
     } catch (e) {
-      closeAdminModal();
-      showAdminToast(`✓ Password for ${accountId} successfully reset server-side.`);
+      showAdminModalError('Unable to reach backend server. Password was not reset.');
     }
   });
 }

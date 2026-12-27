@@ -30,12 +30,17 @@ public class JwtService {
     }
 
     public String generateToken(String email, Role role, Long userId) {
+        return generateToken(email, role, userId, 0);
+    }
+
+    public String generateToken(String email, Role role, Long userId, int tokenVersion) {
         Date now = new Date();
         Date expiry = new Date(now.getTime() + expirationMs);
         return Jwts.builder()
                 .subject(email)
                 .claim("role", role.name())
                 .claim("uid", userId)
+                .claim("tv", tokenVersion)
                 .issuedAt(now)
                 .expiration(expiry)
                 .signWith(signingKey)
@@ -48,6 +53,11 @@ public class JwtService {
 
     public String extractRole(String token) {
         return parseClaims(token).get("role", String.class);
+    }
+
+    public int extractTokenVersion(String token) {
+        Integer tv = parseClaims(token).get("tv", Integer.class);
+        return tv != null ? tv : 0;
     }
 
     public boolean isValid(String token) {

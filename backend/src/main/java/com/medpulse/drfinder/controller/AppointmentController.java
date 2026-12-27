@@ -41,18 +41,32 @@ public class AppointmentController {
         return ApiResponse.ok(appointmentService.getMyAppointments(authentication.getName()));
     }
 
+    private boolean isDoctorOnly(Authentication authentication) {
+        if (authentication == null) return false;
+        boolean hasDoctor = authentication.getAuthorities().stream().anyMatch(a -> "ROLE_DOCTOR".equals(a.getAuthority()));
+        boolean hasHigher = authentication.getAuthorities().stream()
+                .anyMatch(a -> "ROLE_NURSE".equals(a.getAuthority()) || "ROLE_ADMIN".equals(a.getAuthority()));
+        return hasDoctor && !hasHigher;
+    }
+
     @GetMapping("/queue")
     public ApiResponse<List<Appointment>> getQueue(
             @RequestParam String docCode,
-            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
-        return ApiResponse.ok(appointmentService.getQueue(docCode, date));
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+            Authentication authentication) {
+        String email = authentication != null ? authentication.getName() : null;
+        return ApiResponse.ok(appointmentService.getQueue(docCode, date, email, isDoctorOnly(authentication)));
     }
 
     @PatchMapping("/{id}/status")
     public ApiResponse<Appointment> updateStatus(
             @PathVariable String id,
-            @Valid @RequestBody AppointmentStatusUpdateRequest request) {
-        return ApiResponse.ok(appointmentService.updateStatus(id, request.status()), "Appointment status updated.");
+            @Valid @RequestBody AppointmentStatusUpdateRequest request,
+            Authentication authentication) {
+        String email = authentication != null ? authentication.getName() : null;
+        return ApiResponse.ok(
+                appointmentService.updateStatus(id, request.status(), email, isDoctorOnly(authentication)),
+                "Appointment status updated.");
     }
 
     @PatchMapping("/{id}/reschedule")

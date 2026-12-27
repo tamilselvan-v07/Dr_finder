@@ -10,6 +10,7 @@ import com.medpulse.drfinder.service.DoctorService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -40,8 +41,13 @@ public class DoctorController {
     @PatchMapping("/{docCode}/status")
     public ApiResponse<Doctor> updateStatus(
             @PathVariable String docCode,
-            @Valid @RequestBody DoctorStatusUpdateRequest request) {
-        return ApiResponse.ok(doctorService.updateStatus(docCode, request), "Doctor status updated.");
+            @Valid @RequestBody DoctorStatusUpdateRequest request,
+            Authentication authentication) {
+        boolean isDoctorOnly = authentication != null
+                && authentication.getAuthorities().stream().anyMatch(a -> "ROLE_DOCTOR".equals(a.getAuthority()))
+                && authentication.getAuthorities().stream().noneMatch(a -> "ROLE_NURSE".equals(a.getAuthority()) || "ROLE_ADMIN".equals(a.getAuthority()));
+        String email = authentication != null ? authentication.getName() : null;
+        return ApiResponse.ok(doctorService.updateStatus(docCode, request, email, isDoctorOnly), "Doctor status updated.");
     }
 
     @PostMapping("/applications")

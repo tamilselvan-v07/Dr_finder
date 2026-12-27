@@ -5,7 +5,9 @@ import com.medpulse.drfinder.dto.appointment.AppointmentRescheduleRequest;
 import com.medpulse.drfinder.exception.ResourceNotFoundException;
 import com.medpulse.drfinder.model.Appointment;
 import com.medpulse.drfinder.model.AppointmentStatus;
+import com.medpulse.drfinder.model.User;
 import com.medpulse.drfinder.repository.AppointmentRepository;
+import com.medpulse.drfinder.repository.UserRepository;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -19,9 +21,16 @@ import java.util.UUID;
 public class AppointmentService {
 
     private final AppointmentRepository appointmentRepository;
+    private final UserRepository userRepository;
 
     public AppointmentService(AppointmentRepository appointmentRepository) {
+        this(appointmentRepository, null);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public AppointmentService(AppointmentRepository appointmentRepository, UserRepository userRepository) {
         this.appointmentRepository = appointmentRepository;
+        this.userRepository = userRepository;
     }
 
     @Transactional
@@ -62,7 +71,21 @@ public class AppointmentService {
         return appointmentRepository.findByPatientPhoneOrderByCreatedAtDesc(phone.trim());
     }
 
+    private void enforceDoctorOwnership(String docCode, String requesterEmail, boolean isDoctorOnly) {
+        if (!isDoctorOnly || userRepository == null) return;
+        User user = userRepository.findByEmailIgnoreCase(requesterEmail)
+                .orElseThrow(() -> new AccessDeniedException("User not found."));
+        if (user.getLinkedDocCode() == null || !user.getLinkedDocCode().equalsIgnoreCase(docCode)) {
+            throw new AccessDeniedException("Doctors can only access or modify their own queue and appointments.");
+        }
+    }
+
     public List<Appointment> getQueue(String docCode, LocalDate date) {
+        return getQueue(docCode, date, null, false);
+    }
+
+    public List<Appointment> getQueue(String docCode, LocalDate date, String requesterEmail, boolean isDoctorOnly) {
+        enforceDoctorOwnership(docCode, requesterEmail, isDoctorOnly);
         if (date != null) {
             return appointmentRepository.findByDocCodeIgnoreCaseAndAppointmentDateOrderByTokenNumberAsc(docCode, date);
         }
@@ -71,7 +94,18 @@ public class AppointmentService {
 
     @Transactional
     public Appointment updateStatus(String id, AppointmentStatus status) {
+        return updateStatus(id, status, null, false);
+    }
+
+    @Transactional
+    public Appointment updateStatus(String id, AppointmentStatus status, String requesterEmail, boolean isDoctorOnly) {
         Appointment apt = findById(id);
+        enforceDoctorOwnership(apt.getDocCode(), requesterEmail, isDoctorOnly);
+
+        if (apt.getStatus() == AppointmentStatus.COMPLETED || apt.getStatus() == AppointmentStatus.CANCELLED) {
+            throw new IllegalArgumentException("Cannot change status from terminal state " + apt.getStatus() + ".");
+        }
+
         apt.setStatus(status);
         String now = Instant.now().toString();
         switch (status) {

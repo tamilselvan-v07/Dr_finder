@@ -41,7 +41,7 @@ public class AuthService {
         user.setActive(true);
 
         User saved = userRepository.save(user);
-        String token = jwtService.generateToken(saved.getEmail(), saved.getRole(), saved.getId());
+        String token = jwtService.generateToken(saved.getEmail(), saved.getRole(), saved.getId(), saved.getTokenVersion());
         return new AuthResponse(token, toDto(saved));
     }
 
@@ -53,8 +53,16 @@ public class AuthService {
             throw new BadCredentialsException("Invalid email or password.");
         }
 
-        String token = jwtService.generateToken(user.getEmail(), user.getRole(), user.getId());
+        String token = jwtService.generateToken(user.getEmail(), user.getRole(), user.getId(), user.getTokenVersion());
         return new AuthResponse(token, toDto(user));
+    }
+
+    public void revokeTokens(String email) {
+        if (email == null || email.isBlank()) return;
+        userRepository.findByEmailIgnoreCase(email.trim()).ifPresent(user -> {
+            user.setTokenVersion(user.getTokenVersion() + 1);
+            userRepository.save(user);
+        });
     }
 
     public UserDto getProfile(String email) {

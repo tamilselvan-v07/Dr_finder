@@ -21,7 +21,7 @@ public class CorsConfig {
         CorsConfiguration config = new CorsConfiguration();
         List<String> patterns = Arrays.stream(allowedOriginPatterns.split(","))
                 .map(String::trim)
-                .filter(s -> !s.isEmpty())
+                .filter(s -> !s.isEmpty() && !"null".equalsIgnoreCase(s) && !"*".equals(s))
                 .toList();
 
         config.setAllowedOriginPatterns(patterns);

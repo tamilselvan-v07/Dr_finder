@@ -34,8 +34,11 @@ public class AuthController {
     }
 
     @PostMapping("/logout")
-    public ApiResponse<Void> logout() {
-        return ApiResponse.ok(null, "Logged out (client should discard JWT token).");
+    public ApiResponse<Void> logout(Authentication authentication) {
+        if (authentication != null && authentication.getName() != null) {
+            authService.revokeTokens(authentication.getName());
+        }
+        return ApiResponse.ok(null, "Logged out and active JWT sessions revoked.");
     }
 
     @GetMapping("/me")

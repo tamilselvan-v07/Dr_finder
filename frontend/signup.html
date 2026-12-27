@@ -122,7 +122,7 @@
 
   <script src="./app.js"></script>
   <script>
-    function handleSignupSubmit(e) {
+    async function handleSignupSubmit(e) {
       e.preventDefault();
       const name = document.getElementById('signup-name').value.trim();
       const email = document.getElementById('signup-email').value.trim();
@@ -149,9 +149,9 @@
       }
 
       if (typeof registerUser === 'function') {
-        const res = registerUser(name, email, password);
+        const res = await registerUser(name, email, password);
         if (res.success) {
-          window.location.href = 'index.html';
+          window.location.href = 'patient_dashboard.html';
         } else {
           alertBox.textContent = res.message || 'Registration failed. Email may already be in use.';
           alertBox.classList.remove('hidden');

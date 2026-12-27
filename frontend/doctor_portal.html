@@ -783,13 +783,17 @@
         headers: typeof getMedPulseAuthHeaders === 'function' ? getMedPulseAuthHeaders() : { 'Content-Type': 'application/json' },
         body: JSON.stringify({ appointmentId: apptId, diagnosis: diagnosis, medicines: medicines })
       })
-      .then(() => {
+      .then(async (r) => {
+        const data = await r.json().catch(() => null);
+        if (!r.ok || !data || !data.success) {
+          showAppToast((data && data.message) || `Prescription save failed (HTTP ${r.status}).`, 'error');
+          return;
+        }
         showAppToast('Digital Prescription Created & Digitally Signed for ' + apptId);
         closePrescriptionModal();
       })
       .catch(() => {
-        showAppToast('Digital Prescription saved locally for ' + apptId);
-        closePrescriptionModal();
+        showAppToast('Unable to reach backend server to save prescription.', 'error');
       });
     }
 

@@ -120,6 +120,7 @@ public class AdminService {
                 .or(() -> userRepository.findByLinkedDocCodeIgnoreCase(identifier))
                 .orElseThrow(() -> new ResourceNotFoundException("Account not found: " + identifier));
         user.setPasswordHash(passwordEncoder.encode(newPassword));
+        user.setTokenVersion(user.getTokenVersion() + 1); // Immediately revoke all previously issued JWTs
         userRepository.save(user);
     }
 }

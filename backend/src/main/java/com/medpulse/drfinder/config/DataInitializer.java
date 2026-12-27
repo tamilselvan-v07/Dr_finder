@@ -40,7 +40,7 @@ public class DataInitializer implements ApplicationRunner {
         seedUser("Sister Priya M", "nurse@medpulse.tn.gov.in", "Nurse@123", "+91 98400 10002", Role.NURSE, "Chennai", null);
         seedUser("Demo Patient", "patient@example.com", "Patient@123", "+91 98400 10003", Role.PATIENT, "Chennai", null);
 
-        log.info("Seeded default dev users into `users` table (admin, doctor, nurse, patient) with BCrypt hashes.");
+        log.warn("APP_SEED_ENABLED=true — Seeded default dev users into `users` table (admin, doctor, nurse, patient). Disable before production.");
     }
 
     private void seedUser(String name, String email, String rawPassword, String phone, Role role, String district, String docCode) {

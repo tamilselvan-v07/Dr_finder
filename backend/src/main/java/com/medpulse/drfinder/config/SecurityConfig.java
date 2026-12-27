@@ -59,6 +59,10 @@ public class SecurityConfig {
                 // Blood bank stock management (Nurse / Admin)
                 .requestMatchers(HttpMethod.PATCH, "/api/v1/facilities/blood-banks/*/units").hasAnyRole("NURSE", "ADMIN")
 
+                // Telemedicine APIs
+                .requestMatchers(HttpMethod.POST, "/api/v1/telemedicine/prescriptions").hasAnyRole("DOCTOR", "ADMIN")
+                .requestMatchers("/api/v1/telemedicine/**").authenticated()
+
                 // Patient / authenticated appointment operations
                 .requestMatchers("/api/v1/appointments/**").hasAnyRole("PATIENT", "DOCTOR", "NURSE", "ADMIN")
 

@@ -3,18 +3,29 @@ package com.medpulse.drfinder;
 import com.medpulse.drfinder.controller.AppointmentController;
 import com.medpulse.drfinder.dto.appointment.AppointmentCreateRequest;
 import com.medpulse.drfinder.dto.appointment.AppointmentRescheduleRequest;
+import com.medpulse.drfinder.dto.doctor.DoctorStatusUpdateRequest;
+import com.medpulse.drfinder.exception.GlobalExceptionHandler;
 import com.medpulse.drfinder.model.Appointment;
 import com.medpulse.drfinder.model.AppointmentStatus;
+import com.medpulse.drfinder.model.DoctorStatus;
 import com.medpulse.drfinder.model.Role;
+import com.medpulse.drfinder.model.User;
 import com.medpulse.drfinder.repository.AppointmentRepository;
+import com.medpulse.drfinder.repository.DoctorApplicationRepository;
+import com.medpulse.drfinder.repository.DoctorRepository;
+import com.medpulse.drfinder.repository.UserRepository;
 import com.medpulse.drfinder.security.JwtService;
 import com.medpulse.drfinder.service.AppointmentService;
+import com.medpulse.drfinder.service.AuthService;
+import com.medpulse.drfinder.service.DoctorService;
 import jakarta.validation.Validation;
 import jakarta.validation.Validator;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 
 import java.time.LocalDate;
 import java.util.Map;
@@ -121,5 +132,73 @@ class DrFinderApplicationTests {
 
         var rescheduleReq = new AppointmentRescheduleRequest(LocalDate.now().minusDays(2), "10:00 AM");
         assertFalse(validator.validate(rescheduleReq).isEmpty());
+    }
+
+    @Test
+    void jwtServiceTracksTokenVersionForRevocation() {
+        JwtService jwt = new JwtService("UnitTest-SecretKey-MustBeAtLeast32BytesLong-12345!", 60_000L);
+        String token = jwt.generateToken("user@example.com", Role.PATIENT, 7L, 3);
+        assertEquals(3, jwt.extractTokenVersion(token));
+    }
+
+    @Test
+    void authServiceLogoutIncrementsTokenVersion() {
+        UserRepository userRepo = Mockito.mock(UserRepository.class);
+        User user = new User();
+        user.setEmail("doc@example.com");
+        user.setTokenVersion(1);
+        when(userRepo.findByEmailIgnoreCase("doc@example.com")).thenReturn(Optional.of(user));
+        when(userRepo.save(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        JwtService jwt = new JwtService("UnitTest-SecretKey-MustBeAtLeast32BytesLong-12345!", 60_000L);
+        AuthService authService = new AuthService(userRepo, new BCryptPasswordEncoder(), jwt);
+        authService.revokeTokens("doc@example.com");
+
+        assertEquals(2, user.getTokenVersion());
+    }
+
+    @Test
+    void doctorCannotUpdateAnotherDoctorsStatusOrQueue() {
+        UserRepository userRepo = Mockito.mock(UserRepository.class);
+        DoctorRepository docRepo = Mockito.mock(DoctorRepository.class);
+        DoctorApplicationRepository appRepo = Mockito.mock(DoctorApplicationRepository.class);
+        AppointmentRepository aptRepo = Mockito.mock(AppointmentRepository.class);
+
+        User doc1 = new User();
+        doc1.setEmail("doc1@medpulse.tn.gov.in");
+        doc1.setRole(Role.DOCTOR);
+        doc1.setLinkedDocCode("D1001");
+        when(userRepo.findByEmailIgnoreCase("doc1@medpulse.tn.gov.in")).thenReturn(Optional.of(doc1));
+
+        DoctorService docService = new DoctorService(docRepo, appRepo, userRepo);
+        var statusReq = new DoctorStatusUpdateRequest(DoctorStatus.OFF, "away");
+        assertThrows(AccessDeniedException.class,
+                () -> docService.updateStatus("D1002", statusReq, "doc1@medpulse.tn.gov.in", true));
+
+        AppointmentService aptService = new AppointmentService(aptRepo, userRepo);
+        assertThrows(AccessDeniedException.class,
+                () -> aptService.getQueue("D1002", LocalDate.now(), "doc1@medpulse.tn.gov.in", true));
+    }
+
+    @Test
+    void appointmentStatusBlocksChangesFromTerminalState() {
+        AppointmentRepository aptRepo = Mockito.mock(AppointmentRepository.class);
+        Appointment completed = new Appointment();
+        completed.setId("APT-DONE1");
+        completed.setDocCode("D1001");
+        completed.setStatus(AppointmentStatus.COMPLETED);
+        when(aptRepo.findById("APT-DONE1")).thenReturn(Optional.of(completed));
+
+        AppointmentService svc = new AppointmentService(aptRepo, null);
+        assertThrows(IllegalArgumentException.class,
+                () -> svc.updateStatus("APT-DONE1", AppointmentStatus.PENDING, "admin@medpulse.tn.gov.in", false));
+    }
+
+    @Test
+    void globalExceptionHandlerMapsConflictTo409() {
+        GlobalExceptionHandler handler = new GlobalExceptionHandler();
+        var res = handler.handleConflict(new DataIntegrityViolationException("duplicate key"));
+        assertEquals(HttpStatus.CONFLICT, res.getStatusCode());
+        assertEquals("CONFLICT", res.getBody().getError());
     }
 }
