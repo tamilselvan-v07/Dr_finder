@@ -580,15 +580,16 @@
 
   <script src="app.js"></script>
   <script>
-    document.addEventListener('DOMContentLoaded', function() {
+    document.addEventListener('DOMContentLoaded', async function() {
       const mainView = document.getElementById('doc-portal-main-view');
       const deniedView = document.getElementById('doc-access-denied-view');
 
       const isFileProto = window.location.protocol === 'file:';
-      const currentUser = getCurrentUser();
-      const isAuthenticated = !!(currentUser && currentUser.id);
+      const check = (!isFileProto && typeof verifySessionWithServer === 'function')
+        ? await verifySessionWithServer('doctor')
+        : { valid: false, user: null };
 
-      if (isFileProto || !isAuthenticated) {
+      if (isFileProto || (!check.valid && !check.forbidden)) {
         // Render Unauthenticated / File:// Practitioner Sign-in Screen
         if (mainView) mainView.classList.add('hidden');
         if (deniedView) {
@@ -597,12 +598,11 @@
           document.getElementById('access-denied-title').textContent = 'MedPulse Doctor Portal';
           document.getElementById('access-denied-badge').textContent = '🔒 Practitioner Access Required';
           document.getElementById('access-denied-desc').textContent = 'This workstation is available only to authenticated MedPulse practitioners. Please sign in with your practitioner account.';
-          const returnUrl = (currentUser && currentUser.role && typeof getRoleHomePage === 'function') ? getRoleHomePage(currentUser.role) : 'login.html';
           document.getElementById('access-denied-actions').innerHTML = `
-            <a href="login.html?mode=doctor" class="w-full bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-extrabold text-xs py-3.5 rounded-2xl shadow-lg transition-all flex items-center justify-center gap-2">
+            <a href="doctor_login.html" class="w-full bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-extrabold text-xs py-3.5 rounded-2xl shadow-lg transition-all flex items-center justify-center gap-2">
               <i class="fa-solid fa-right-to-bracket"></i> Sign in as Doctor
             </a>
-            <a href="${returnUrl}" class="w-full bg-input border border-theme hover:bg-card text-main font-bold text-xs py-3 rounded-2xl transition-all flex items-center justify-center gap-2">
+            <a href="index.html" class="w-full bg-input border border-theme hover:bg-card text-main font-bold text-xs py-3 rounded-2xl transition-all flex items-center justify-center gap-2">
               ← Return to MedPulse
             </a>
           `;
@@ -610,8 +610,9 @@
         return;
       }
 
+      const currentUser = check.user;
       // Authenticated user exists. Check role.
-      if (currentUser.role !== 'doctor' && currentUser.role !== 'admin') {
+      if (check.forbidden || (currentUser.role !== 'doctor' && currentUser.role !== 'admin')) {
         // Authenticated Patient or Nurse attempting access
         if (mainView) mainView.classList.add('hidden');
         if (deniedView) {
@@ -622,10 +623,10 @@
           document.getElementById('access-denied-desc').textContent = 'Your current account does not have permission to access the Doctor Portal. Please sign in with an authorized practitioner account.';
           const returnUrl = typeof getRoleHomePage === 'function' ? getRoleHomePage(currentUser.role) : 'index.html';
           document.getElementById('access-denied-actions').innerHTML = `
-            <a href="${returnUrl}" class="w-full bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-extrabold text-xs py-3.5 rounded-2xl shadow-lg transition-all flex items-center justify-center gap-2">
+            <a href="${escapeHtml(returnUrl)}" class="w-full bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-extrabold text-xs py-3.5 rounded-2xl shadow-lg transition-all flex items-center justify-center gap-2">
               ← Return to My Portal
             </a>
-            <a href="login.html" class="w-full bg-input border border-theme hover:bg-card text-main font-bold text-xs py-3 rounded-2xl transition-all flex items-center justify-center gap-2">
+            <a href="doctor_login.html" class="w-full bg-input border border-theme hover:bg-card text-main font-bold text-xs py-3 rounded-2xl transition-all flex items-center justify-center gap-2">
               Switch Account
             </a>
           `;
@@ -744,7 +745,14 @@
       if (!val) return;
       const box = document.getElementById('doctor-chat-messages');
       if (box) {
-        box.innerHTML += `<div class="p-2.5 rounded-xl bg-blue-500/10 border border-blue-500/20 text-main mr-4"><span class="font-bold text-blue-400">Doctor:</span> ${val}</div>`;
+        const msgDiv = document.createElement('div');
+        msgDiv.className = 'p-2.5 rounded-xl bg-blue-500/10 border border-blue-500/20 text-main mr-4';
+        const label = document.createElement('span');
+        label.className = 'font-bold text-blue-400';
+        label.textContent = 'Doctor: ';
+        msgDiv.appendChild(label);
+        msgDiv.appendChild(document.createTextNode(val));
+        box.appendChild(msgDiv);
         box.scrollTop = box.scrollHeight;
       }
       input.value = '';
@@ -801,8 +809,13 @@
     }
 
     function handleDoctorLogout() {
-      localStorage.removeItem('medpulse_current_user');
-      window.location.href = 'login.html';
+      if (typeof handleRoleLogout === 'function') handleRoleLogout();
+      else {
+        localStorage.removeItem('medpulse_user');
+        localStorage.removeItem('medpulse_current_user');
+        localStorage.removeItem('medpulse_auth_token');
+        window.location.href = 'doctor_login.html';
+      }
     }
 
     function openCommTestModal() {

@@ -2,6 +2,15 @@
    MEDPULSE TN — PROJECT-WIDE UNIFIED IN-PAGE NOTIFICATION & MODAL SYSTEM
    ========================================================================== */
 
+function escapeHtml(value) {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 function showAppToast(message, type = 'success') {
   let container = document.getElementById('appToastContainer') || document.getElementById('adminToastContainer');
   if (!container) {
@@ -31,7 +40,7 @@ function showAppToast(message, type = 'success') {
 
   toast.innerHTML = `
     <i class="fa-solid ${iconClass} text-base shrink-0"></i>
-    <span class="flex-1 leading-snug">${cleanMsg}</span>
+    <span class="flex-1 leading-snug">${escapeHtml(cleanMsg)}</span>
     <button onclick="this.parentElement.remove()" class="text-slate-400 hover:text-white ml-2 text-xs transition">
       <i class="fa-solid fa-xmark"></i>
     </button>
@@ -171,48 +180,92 @@ setTimeout(() => {
 }, 800);
 
 /* ================= USER AUTHENTICATION & DATA ISOLATION ENGINE ================= */
+const AUTH_USER_KEY = 'medpulse_user';
+const AUTH_TOKEN_KEY = 'medpulse_auth_token';
+
+function getAuthToken() {
+  try {
+    const token = localStorage.getItem(AUTH_TOKEN_KEY) || '';
+    if (!token || token.startsWith('offline_token_')) return '';
+    return token;
+  } catch (e) {
+    return '';
+  }
+}
+
+function setAuthSession(token, user) {
+  try {
+    if (!token || String(token).startsWith('offline_token_') || !user || typeof user !== 'object') {
+      return false;
+    }
+    const role = String(user.role || 'patient').toLowerCase();
+    const normalized = {
+      id: user.id,
+      name: user.name || user.fullName || user.email || 'User',
+      email: user.email || '',
+      phone: user.phone || '',
+      district: user.district || '',
+      linkedDocCode: user.linkedDocCode || null,
+      role: role,
+      loginAt: new Date().toISOString()
+    };
+    localStorage.setItem(AUTH_TOKEN_KEY, String(token));
+    localStorage.setItem(AUTH_USER_KEY, JSON.stringify(normalized));
+    localStorage.removeItem('medpulse_current_user');
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+function clearAuthSession() {
+  try {
+    localStorage.removeItem(AUTH_USER_KEY);
+    localStorage.removeItem('medpulse_current_user');
+    localStorage.removeItem(AUTH_TOKEN_KEY);
+    if (typeof sessionStorage !== 'undefined') {
+      sessionStorage.removeItem('medpulse_admin_session');
+    }
+  } catch (e) {}
+}
+
 function getCurrentUser() {
   try {
-    const raw = localStorage.getItem('medpulse_current_user');
-    if (!raw) return null;
-    const user = JSON.parse(raw);
-    if (!user || typeof user !== 'object' || !user.id) {
-      localStorage.removeItem('medpulse_current_user');
+    const token = getAuthToken();
+    const raw = localStorage.getItem(AUTH_USER_KEY);
+    if (!raw || !token) {
       return null;
     }
-    if (!user.role) {
-      if (String(user.id).startsWith('DOC_')) user.role = 'doctor';
-      else if (String(user.id).startsWith('NUR_')) user.role = 'nurse';
-      else if (String(user.id).startsWith('ADMIN_')) user.role = 'admin';
-      else user.role = 'patient';
+    const user = JSON.parse(raw);
+    if (!user || typeof user !== 'object' || (!user.id && !user.email)) {
+      clearAuthSession();
+      return null;
     }
-    user.role = String(user.role).toLowerCase();
+    user.role = String(user.role || 'patient').toLowerCase();
     return user;
   } catch (e) {
-    localStorage.removeItem('medpulse_current_user');
+    clearAuthSession();
     return null;
   }
 }
 
 function setCurrentUser(user) {
   try {
-    if (user && user.id) {
-      let role = (user.role || '').toLowerCase();
-      if (!role) {
-        if (String(user.id).startsWith('DOC_')) role = 'doctor';
-        else if (String(user.id).startsWith('NUR_')) role = 'nurse';
-        else if (String(user.id).startsWith('ADMIN_')) role = 'admin';
-        else role = 'patient';
-      }
-      localStorage.setItem('medpulse_current_user', JSON.stringify({
+    if (user && (user.id || user.email)) {
+      const role = String(user.role || 'patient').toLowerCase();
+      localStorage.setItem(AUTH_USER_KEY, JSON.stringify({
         id: user.id,
         name: user.name || 'User',
         email: user.email || '',
+        phone: user.phone || '',
+        district: user.district || '',
+        linkedDocCode: user.linkedDocCode || null,
         role: role,
         loginAt: new Date().toISOString()
       }));
-    } else {
       localStorage.removeItem('medpulse_current_user');
+    } else {
+      clearAuthSession();
     }
   } catch (e) {}
 }
@@ -262,53 +315,38 @@ function registerUser(name, email, password, role = 'patient') {
   return { success: true, user: newUser };
 }
 
-function loginUser(email, password) {
+async function loginUser(email, password) {
   const cleanEmail = (email || '').trim().toLowerCase();
-  const users = getRegisteredUsers();
+  if (!cleanEmail || !password) {
+    return { success: false, message: 'Email and password are required.' };
+  }
 
-  // Check demo doctor account shortcuts or canonical doctor IDs
-  let user = users.find(u => (u.email || '').toLowerCase() === cleanEmail && u.password === password);
-  
-  if (!user) {
-    // Check canonical verified doctors if email matches doctor ID (e.g. doc101@medpulse.tn or DOC_103)
-    const docMatch = (typeof CANONICAL_VERIFIED_DOCTORS !== 'undefined' ? CANONICAL_VERIFIED_DOCTORS : []).find(
-      d => d.id.toLowerCase() === cleanEmail || (d.name || '').toLowerCase().includes(cleanEmail) || cleanEmail.includes(d.id.toLowerCase())
-    );
-    if (docMatch && (password === 'doctor' || password === 'pass' || password === '123456' || password === docMatch.id)) {
-      user = {
-        id: docMatch.id,
-        name: docMatch.name,
-        email: cleanEmail,
-        role: 'doctor'
+  try {
+    const response = await fetch(`${API_BASE}/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: cleanEmail, password: password })
+    });
+    const result = await response.json().catch(() => null);
+    if (!response.ok || !result || !result.success || !result.data || !result.data.token || !result.data.user) {
+      return {
+        success: false,
+        message: (result && result.message) || (result && result.error && result.error.message) || 'Invalid email or password.'
       };
     }
-  }
 
-  if (!user) {
-    return { success: false, message: 'Invalid email or password.' };
+    setAuthSession(result.data.token, result.data.user);
+    return { success: true, user: getCurrentUser() };
+  } catch (e) {
+    return {
+      success: false,
+      message: 'Unable to reach the authentication server. Please ensure the backend is running on http://localhost:8080.'
+    };
   }
-
-  if (!user.role) {
-    if (String(user.id).startsWith('DOC_')) user.role = 'doctor';
-    else if (String(user.id).startsWith('NUR_')) user.role = 'nurse';
-    else if (String(user.id).startsWith('ADMIN_')) user.role = 'admin';
-    else user.role = 'patient';
-  }
-
-  setCurrentUser(user);
-  migrateLegacyPatientData(user.id);
-  return { success: true, user: user };
 }
 
 function logout() {
-  if (typeof handleRoleLogout === 'function') {
-    handleRoleLogout();
-  } else {
-    localStorage.removeItem('medpulse_current_user');
-    localStorage.removeItem('medpulse_user');
-    localStorage.removeItem('medpulse_auth_token');
-    window.location.href = 'index.html';
-  }
+  handleRoleLogout();
 }
 
 function getUserStorageKey(baseKey) {
@@ -2178,17 +2216,23 @@ const telemedWebRTCAdapter = {
     this.state = 'CONNECTING';
     if (onStateChange) onStateChange(this.state, 'Connecting to MedPulse WebRTC Gateway...');
     
-    const user = getCurrentUser();
+    const token = getAuthToken();
+    if (!token) {
+      this.state = 'SERVICE_UNAVAILABLE';
+      if (onStateChange) onStateChange('SERVICE_UNAVAILABLE', 'Sign in required to join a teleconsultation video room.');
+      return;
+    }
+
     try {
-      this.ws = new WebSocket(this.signalingServerUrl);
+      const wsUrl = `${this.signalingServerUrl}?token=${encodeURIComponent(token)}`;
+      this.ws = new WebSocket(wsUrl);
 
       this.ws.onopen = () => {
         this.state = 'WAITING_FOR_DOCTOR';
         if (onStateChange) onStateChange('WAITING_FOR_DOCTOR', 'Connected to Signaling Gateway. Waiting for participant to join...');
         this.ws.send(JSON.stringify({
           type: 'JOIN_ROOM',
-          roomId: appointmentId || 'ROOM-DEMO',
-          user: { name: user?.name || 'User', role: user?.role || 'patient' }
+          roomId: appointmentId || 'ROOM-DEMO'
         }));
       };
 
@@ -3461,9 +3505,9 @@ function renderRoomChatFeed(docName, apptId) {
 
   chatFeed.innerHTML = messages.map(msg => `
     <div class="flex flex-col ${msg.sender === 'patient' ? 'items-end' : 'items-start'}">
-      <span class="text-[10px] text-slate-500 font-bold mb-0.5">${msg.name} · ${msg.time}</span>
+      <span class="text-[10px] text-slate-500 font-bold mb-0.5">${escapeHtml(msg.name)} · ${escapeHtml(msg.time)}</span>
       <div class="p-3 rounded-2xl max-w-[85%] ${msg.sender === 'patient' ? 'bg-emerald-500 text-slate-950 font-semibold' : 'bg-slate-800 text-slate-100 border border-slate-700'}">
-        ${msg.text}
+        ${escapeHtml(msg.text)}
       </div>
     </div>
   `).join('');
@@ -6395,7 +6439,7 @@ function handlePatientBackupImport(event) {
     return;
   }
 
-  if (statusEl) statusEl.innerHTML = `<span class="text-blue-400 font-mono">Reading ${file.name}...</span>`;
+  if (statusEl) statusEl.innerHTML = `<span class="text-blue-400 font-mono">Reading ${escapeHtml(file.name)}...</span>`;
 
   const reader = new FileReader();
   reader.onload = function(e) {
@@ -6404,17 +6448,17 @@ function handlePatientBackupImport(event) {
       const validation = validatePatientBackupData(parsed);
 
       if (!validation.valid) {
-        if (statusEl) statusEl.innerHTML = `<span class="text-red-400 font-bold">❌ ${validation.error}</span>`;
-        if (previewContainer) previewContainer.innerHTML = `<div class="p-3 bg-red-500/10 border border-red-500/20 text-red-400 rounded-xl text-xs">${validation.error}</div>`;
+        if (statusEl) statusEl.innerHTML = `<span class="text-red-400 font-bold">❌ ${escapeHtml(validation.error)}</span>`;
+        if (previewContainer) previewContainer.innerHTML = `<div class="p-3 bg-red-500/10 border border-red-500/20 text-red-400 rounded-xl text-xs">${escapeHtml(validation.error)}</div>`;
         return;
       }
 
       currentImportBackupCache = validation.data;
-      if (statusEl) statusEl.innerHTML = `<span class="text-emerald-400 font-bold">✓ Valid Backup File (${file.name})</span>`;
+      if (statusEl) statusEl.innerHTML = `<span class="text-emerald-400 font-bold">✓ Valid Backup File (${escapeHtml(file.name)})</span>`;
       previewPatientBackupImport(validation.data);
       if (restoreBtn) restoreBtn.disabled = false;
     } catch (err) {
-      if (statusEl) statusEl.innerHTML = `<span class="text-red-400 font-bold">❌ Invalid JSON: ${err.message}</span>`;
+      if (statusEl) statusEl.innerHTML = `<span class="text-red-400 font-bold">❌ Invalid JSON: ${escapeHtml(err.message)}</span>`;
       if (previewContainer) previewContainer.innerHTML = `<div class="p-3 bg-red-500/10 border border-red-500/20 text-red-400 rounded-xl text-xs">Failed to parse JSON file.</div>`;
     }
   };
@@ -12873,7 +12917,7 @@ function executeHPRSearch() {
           <i class="fa-solid fa-triangle-exclamation"></i>
         </div>
         <h3 class="font-extrabold text-main text-base mb-1">HPR ID Not Found</h3>
-        <p class="text-xs text-muted">No practitioner registered under ID "${query}". Please check the ID or try searching "HPR_18492".</p>
+        <p class="text-xs text-muted">No practitioner registered under ID "${escapeHtml(query)}". Please check the ID or try searching "HPR_18492".</p>
       </div>
     `;
   }
@@ -13395,26 +13439,26 @@ function renderDoctorApplicationsTable() {
     return `
       <tr class="hover:bg-input/30 transition-all">
         <td class="p-4">
-          <div class="font-bold text-main">${app.name}</div>
-          <div class="text-[10px] text-muted">${app.email} · ${app.phone}</div>
+          <div class="font-bold text-main">${escapeHtml(app.name)}</div>
+          <div class="text-[10px] text-muted">${escapeHtml(app.email)} · ${escapeHtml(app.phone)}</div>
         </td>
         <td class="p-4 font-mono">
-          <div class="text-blue-400 font-bold">${app.hpr}</div>
-          <div class="text-[10px] text-muted">${app.council}</div>
+          <div class="text-blue-400 font-bold">${escapeHtml(app.hpr)}</div>
+          <div class="text-[10px] text-muted">${escapeHtml(app.council)}</div>
         </td>
         <td class="p-4">
-          <div class="font-semibold text-main">${app.qual}</div>
-          <div class="text-emerald-400 text-[11px]">${app.dept}</div>
+          <div class="font-semibold text-main">${escapeHtml(app.qual)}</div>
+          <div class="text-emerald-400 text-[11px]">${escapeHtml(app.dept)}</div>
         </td>
-        <td class="p-4 text-muted text-xs">${app.empStatus}</td>
-        <td class="p-4"><span class="px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 font-semibold border border-emerald-500/20">${app.district}</span></td>
+        <td class="p-4 text-muted text-xs">${escapeHtml(app.empStatus)}</td>
+        <td class="p-4"><span class="px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 font-semibold border border-emerald-500/20">${escapeHtml(app.district)}</span></td>
         <td class="p-4">
           <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${badgeClass}">
             ${app.status === 'VERIFIED' ? '🟢 VERIFIED' : app.status === 'REJECTED' ? '🔴 REJECTED' : '🟡 PENDING'}
           </span>
         </td>
         <td class="p-4 text-right space-x-2">
-          <button onclick="reviewDoctorApplication('${app.id}')" class="px-3 py-1.5 rounded-lg bg-amber-500/15 text-amber-400 hover:bg-amber-500 hover:text-white font-bold text-xs border border-amber-500/30 transition-all flex items-center gap-1 inline-flex">
+          <button onclick="reviewDoctorApplication('${escapeHtml(app.id)}')" class="px-3 py-1.5 rounded-lg bg-amber-500/15 text-amber-400 hover:bg-amber-500 hover:text-white font-bold text-xs border border-amber-500/30 transition-all flex items-center gap-1 inline-flex">
             <i class="fa-solid fa-magnifying-glass"></i> Review & Verify Docs
           </button>
         </td>
@@ -13670,61 +13714,69 @@ async function handleRoleLogin(event, targetRole) {
   let district = '';
 
   if (targetRole === 'doctor') {
-    email = document.getElementById('doctorEmail')?.value || 'DOC_103';
-    password = document.getElementById('doctorPassword')?.value || 'pass';
+    email = (document.getElementById('doctorEmail')?.value || '').trim();
+    password = document.getElementById('doctorPassword')?.value || '';
   } else if (targetRole === 'nurse') {
-    email = document.getElementById('nurseEmail')?.value || 'nurse@medpulse.tn.gov.in';
-    password = document.getElementById('nursePassword')?.value || 'pass';
+    email = (document.getElementById('nurseEmail')?.value || '').trim();
+    password = document.getElementById('nursePassword')?.value || '';
   } else if (targetRole === 'admin') {
-    district = document.getElementById('adminDistrict')?.value || 'Vellore';
-    email = document.getElementById('adminEmail')?.value || 'admin@medpulse.tn.gov.in';
-    password = document.getElementById('adminPassword')?.value || 'ADMIN123';
+    district = document.getElementById('adminDistrict')?.value || '';
+    email = (document.getElementById('adminEmail')?.value || '').trim();
+    password = document.getElementById('adminPassword')?.value || '';
   } else {
-    email = document.getElementById('patientEmail')?.value || 'patient@example.com';
-    password = document.getElementById('patientPassword')?.value || 'pass';
+    email = (document.getElementById('patientEmail')?.value || '').trim();
+    password = document.getElementById('patientPassword')?.value || '';
+  }
+
+  if (!email || !password) {
+    if (errorEl) {
+      errorEl.textContent = 'Please enter both email and password.';
+      errorEl.classList.remove('hidden');
+    }
+    return;
   }
 
   try {
     const response = await fetch(`${API_BASE}/auth/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email, password, role: targetRole.toUpperCase() })
+      body: JSON.stringify({ email, password })
     });
-    const result = await response.json();
+    const result = await response.json().catch(() => null);
 
-    if (result.success && result.data) {
-      const user = result.data.user || { name: email, role: targetRole };
-      user.role = (user.role || targetRole).toLowerCase();
-      const token = result.data.token || '';
+    if (response.ok && result && result.success && result.data && result.data.token && result.data.user) {
+      const serverRole = String(result.data.user.role || '').toLowerCase();
+      if (targetRole && serverRole !== String(targetRole).toLowerCase()) {
+        if (errorEl) {
+          errorEl.textContent = `This account has role "${serverRole}" and cannot sign in to the ${targetRole} portal.`;
+          errorEl.classList.remove('hidden');
+        }
+        return;
+      }
 
-      localStorage.setItem('medpulse_user', JSON.stringify(user));
-      localStorage.setItem('medpulse_auth_token', token);
+      setAuthSession(result.data.token, result.data.user);
 
-      if (targetRole === 'doctor') window.location.href = 'doctor_portal.html';
-      else if (targetRole === 'nurse') window.location.href = 'nurse_dashboard.html';
-      else if (targetRole === 'admin') window.location.href = 'admin_dashboard.html';
+      if (serverRole === 'doctor') window.location.href = 'doctor_portal.html';
+      else if (serverRole === 'nurse') window.location.href = 'nurse_dashboard.html';
+      else if (serverRole === 'admin') window.location.href = 'admin_dashboard.html';
       else window.location.href = 'patient_dashboard.html';
     } else {
       if (errorEl) {
-        errorEl.textContent = result.error?.message || 'Authentication failed.';
+        errorEl.textContent = (result && result.message) || (result && result.error && result.error.message) || 'Authentication failed.';
         errorEl.classList.remove('hidden');
       }
     }
   } catch (e) {
-    const user = { name: email || targetRole, role: targetRole };
-    localStorage.setItem('medpulse_user', JSON.stringify(user));
-    localStorage.setItem('medpulse_auth_token', 'offline_token_' + targetRole);
-
-    if (targetRole === 'doctor') window.location.href = 'doctor_portal.html';
-    else if (targetRole === 'nurse') window.location.href = 'nurse_dashboard.html';
-    else if (targetRole === 'admin') window.location.href = 'admin_dashboard.html';
-    else window.location.href = 'patient_dashboard.html';
+    if (errorEl) {
+      errorEl.textContent = 'Unable to reach authentication server. Please verify the backend is running on http://localhost:8080.';
+      errorEl.classList.remove('hidden');
+    }
   }
 }
 
 function handleRoleLogout() {
-  const token = localStorage.getItem('medpulse_auth_token') || '';
-  if (token && !token.startsWith('offline_token_')) {
+  const token = getAuthToken();
+  if (token) {
     try {
       fetch(`${API_BASE}/auth/logout`, {
         method: 'POST',
@@ -13733,45 +13785,68 @@ function handleRoleLogout() {
     } catch (e) {}
   }
 
-  localStorage.removeItem('medpulse_user');
-  localStorage.removeItem('medpulse_current_user');
-  localStorage.removeItem('medpulse_auth_token');
+  clearAuthSession();
   window.location.href = 'index.html';
 }
 
-function enforceRoleGuard() {
+function redirectToRoleLogin(guardRole) {
+  if (guardRole === 'doctor') window.location.href = 'doctor_login.html';
+  else if (guardRole === 'nurse') window.location.href = 'nurse_login.html';
+  else if (guardRole === 'admin') window.location.href = 'admin_login.html';
+  else window.location.href = 'login.html';
+}
+
+async function verifySessionWithServer(expectedRole) {
+  const token = getAuthToken();
+  if (!token) {
+    clearAuthSession();
+    return { valid: false, user: null };
+  }
+  try {
+    const res = await fetch(`${API_BASE}/auth/me`, {
+      method: 'GET',
+      headers: { 'Authorization': `Bearer ${token}` }
+    });
+    if (!res.ok) {
+      clearAuthSession();
+      return { valid: false, user: null };
+    }
+    const payload = await res.json().catch(() => null);
+    if (!payload || !payload.success || !payload.data) {
+      clearAuthSession();
+      return { valid: false, user: null };
+    }
+    const user = payload.data;
+    user.role = String(user.role || 'patient').toLowerCase();
+    setAuthSession(token, user);
+    if (expectedRole && user.role !== expectedRole && user.role !== 'admin') {
+      return { valid: false, forbidden: true, user };
+    }
+    return { valid: true, user };
+  } catch (e) {
+    return { valid: false, offline: true, user: null };
+  }
+}
+
+async function enforceRoleGuard() {
   const guardRole = document.body.getAttribute('data-role-guard');
-  
-  // Public pages (index.html or pages without data-role-guard or guardRole === 'public') MUST NEVER auto-redirect
   if (!guardRole || guardRole === 'public') {
     return;
   }
 
-  // Private Role Pages Guard (patient_dashboard, doctor_portal, nurse_dashboard, admin_dashboard)
-  const rawUser = localStorage.getItem('medpulse_user');
-  if (!rawUser) {
-    if (guardRole === 'doctor') window.location.href = 'doctor_login.html';
-    else if (guardRole === 'nurse') window.location.href = 'nurse_login.html';
-    else if (guardRole === 'admin') window.location.href = 'admin_login.html';
-    else window.location.href = 'login.html';
+  const check = await verifySessionWithServer(guardRole);
+  if (!check.valid) {
+    if (check.forbidden && check.user) {
+      window.location.href = getRoleHomePage(check.user.role);
+      return;
+    }
+    clearAuthSession();
+    redirectToRoleLogin(guardRole);
     return;
   }
 
-  try {
-    const user = JSON.parse(rawUser);
-    if (user.role !== guardRole) {
-      if (user.role === 'doctor') window.location.href = 'doctor_portal.html';
-      else if (user.role === 'nurse') window.location.href = 'nurse_dashboard.html';
-      else if (user.role === 'admin') window.location.href = 'admin_dashboard.html';
-      else window.location.href = 'patient_dashboard.html';
-    } else {
-      const nameEl = document.getElementById('userNameDisplay');
-      if (nameEl && user.name) nameEl.textContent = user.name;
-    }
-  } catch (e) {
-    localStorage.removeItem('medpulse_user');
-    window.location.href = 'index.html';
-  }
+  const nameEl = document.getElementById('userNameDisplay');
+  if (nameEl && check.user.name) nameEl.textContent = check.user.name;
 }
 
 /* Admin Dashboard Helper Functions */

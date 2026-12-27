@@ -58,29 +58,32 @@ public class AppointmentController {
     @PatchMapping("/{id}/reschedule")
     public ApiResponse<Appointment> reschedule(
             @PathVariable String id,
-            @Valid @RequestBody AppointmentRescheduleRequest request) {
-        return ApiResponse.ok(appointmentService.reschedule(id, request), "Appointment rescheduled.");
+            @Valid @RequestBody AppointmentRescheduleRequest request,
+            Authentication authentication) {
+        boolean isStaff = authentication != null && authentication.getAuthorities().stream()
+                .anyMatch(a -> {
+                    String role = a.getAuthority();
+                    return "ROLE_DOCTOR".equals(role) || "ROLE_NURSE".equals(role) || "ROLE_ADMIN".equals(role);
+                });
+        String email = authentication != null ? authentication.getName() : null;
+        return ApiResponse.ok(
+                appointmentService.reschedule(id, request, email, isStaff),
+                "Appointment rescheduled.");
     }
 
     @PostMapping("/recovery-otp")
-    public ApiResponse<Map<String, String>> requestRecoveryOtp(@RequestBody Map<String, String> payload) {
-        String phone = payload.getOrDefault("patientPhone", "").trim();
-        if (phone.length() < 10) {
-            throw new IllegalArgumentException("Please enter a valid 10-digit mobile number.");
-        }
-        return ApiResponse.ok(
-                Map.of("phone", phone, "demoOtp", "123456"),
-                "Demo OTP generated (integrate SMS gateway for production)."
-        );
+    public ResponseEntity<ApiResponse<Map<String, String>>> requestRecoveryOtp(@RequestBody Map<String, String> payload) {
+        return ResponseEntity.status(HttpStatus.NOT_IMPLEMENTED)
+                .body(ApiResponse.error(
+                        "OTP_NOT_CONFIGURED",
+                        "OTP recovery is disabled until a live SMS gateway is configured. Please sign in to view your appointments."));
     }
 
     @PostMapping("/lookup")
-    public ApiResponse<List<Appointment>> lookupByPhone(@RequestBody Map<String, String> payload) {
-        String phone = payload.getOrDefault("patientPhone", "").trim();
-        String otp = payload.getOrDefault("otpCode", "").trim();
-        if (phone.length() < 10 || !"123456".equals(otp)) {
-            throw new IllegalArgumentException("Invalid mobile number or demo OTP (use 123456 in dev).");
-        }
-        return ApiResponse.ok(appointmentService.getByPhone(phone));
+    public ResponseEntity<ApiResponse<List<Appointment>>> lookupByPhone(@RequestBody Map<String, String> payload) {
+        return ResponseEntity.status(HttpStatus.NOT_IMPLEMENTED)
+                .body(ApiResponse.error(
+                        "OTP_NOT_CONFIGURED",
+                        "Phone OTP lookup is disabled until a live SMS gateway is configured. Please sign in to view your appointments."));
     }
 }

@@ -48,9 +48,6 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.GET, "/api/v1/doctors/**", "/api/v1/facilities/**").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/v1/doctors/applications").permitAll()
 
-                // Public appointment lookup (phone + OTP stub)
-                .requestMatchers(HttpMethod.POST, "/api/v1/appointments/recovery-otp", "/api/v1/appointments/lookup").permitAll()
-
                 // Authenticated user profile
                 .requestMatchers(HttpMethod.GET, "/api/v1/auth/me").authenticated()
 
@@ -69,6 +66,18 @@ public class SecurityConfig {
                 .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
 
                 .anyRequest().authenticated()
+            )
+            .exceptionHandling(ex -> ex
+                .authenticationEntryPoint((req, res, authEx) -> {
+                    res.setStatus(401);
+                    res.setContentType("application/json");
+                    res.getWriter().write("{\"success\":false,\"error\":\"UNAUTHORIZED\",\"message\":\"Authentication required.\"}");
+                })
+                .accessDeniedHandler((req, res, deniedEx) -> {
+                    res.setStatus(403);
+                    res.setContentType("application/json");
+                    res.getWriter().write("{\"success\":false,\"error\":\"FORBIDDEN\",\"message\":\"You do not have permission to perform this action.\"}");
+                })
             )
             .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);
 

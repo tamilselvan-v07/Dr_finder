@@ -24,7 +24,12 @@
         const userRole = (user.role || 'patient').toLowerCase();
         if (userRole !== reqMode) {
           // Clear stale client identity when explicitly switching mode
-          localStorage.removeItem('medpulse_current_user');
+          if (typeof clearAuthSession === 'function') clearAuthSession();
+          else {
+            localStorage.removeItem('medpulse_user');
+            localStorage.removeItem('medpulse_current_user');
+            localStorage.removeItem('medpulse_auth_token');
+          }
           return;
         }
       }
@@ -146,7 +151,7 @@
       }
     });
 
-    function handleLoginSubmit(e) {
+    async function handleLoginSubmit(e) {
       e.preventDefault();
       const email = document.getElementById('login-email').value.trim();
       const password = document.getElementById('login-password').value;
@@ -159,7 +164,7 @@
       }
 
       if (typeof loginUser === 'function') {
-        const res = loginUser(email, password);
+        const res = await loginUser(email, password);
         if (res.success && res.user) {
           const role = (res.user.role || 'patient').toLowerCase();
           const targetPage = typeof getRoleHomePage === 'function' ? getRoleHomePage(role) : 'index.html';

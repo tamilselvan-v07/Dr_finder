@@ -23,10 +23,10 @@ spring:
 
 app:
   jwt:
-    # Override via JWT_SECRET env var (minimum 32 bytes for HS256)
-    secret: ${JWT_SECRET:MedPulseTN-LocalDev-ChangeThisSecretKey-AtLeast32BytesLong-2026!}
+    # Required via JWT_SECRET env var (minimum 32 bytes for HS256; no hardcoded secret allowed)
+    secret: ${JWT_SECRET:}
     expiration-ms: ${JWT_EXPIRATION_MS:86400000}
   cors:
-    allowed-origin-patterns: ${CORS_ALLOWED_ORIGINS:http://localhost:*,http://127.0.0.1:*,null}
+    allowed-origin-patterns: ${CORS_ALLOWED_ORIGINS:http://localhost:*,http://127.0.0.1:*}
   seed:
     enabled: ${APP_SEED_ENABLED:true}

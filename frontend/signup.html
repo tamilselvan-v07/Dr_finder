@@ -14,8 +14,9 @@
   <!-- AUTO-REDIRECT GUARD IF ALREADY LOGGED IN -->
   <script>
     (function() {
-      var user = JSON.parse(localStorage.getItem('medpulse_current_user') || 'null');
-      if (user && user.id) {
+      var token = localStorage.getItem('medpulse_auth_token') || '';
+      var user = JSON.parse(localStorage.getItem('medpulse_user') || 'null');
+      if (token && !token.startsWith('offline_token_') && user && (user.id || user.email)) {
         window.location.href = 'index.html';
       }
     })();

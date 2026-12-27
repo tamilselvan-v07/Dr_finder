@@ -42,6 +42,8 @@ Requires JDK 21+ (Maven Wrapper downloads Maven 3.9.9 automatically on first run
 
 ```powershell
 cd backend
+$env:JWT_SECRET="REPLACE_WITH_A_RANDOM_SECRET_AT_LEAST_32_BYTES_LONG"
+$env:DB_PASSWORD="YOUR_MYSQL_ROOT_PASSWORD"
 .\mvnw.cmd spring-boot:run
 ```
 
@@ -61,7 +63,7 @@ chmod +x mvnw
 | `DB_URL` | `jdbc:mysql://localhost:3306/medpulse_tn?...` | MySQL JDBC URL |
 | `DB_USERNAME` | `root` | MySQL username |
 | `DB_PASSWORD` | *(empty)* | MySQL password |
-| `JWT_SECRET` | *(dev fallback)* | HS256 signing secret (min 32 bytes) |
+| `JWT_SECRET` | **Required** (no default) | HS256 signing secret (min 32 bytes; shared with `signaling/`) |
 | `APP_SEED_ENABLED` | `true` | Seeds default dev accounts when `users` table is empty |
 
 #### Default Dev Login Accounts (Seeded Automatically on Empty DB)
@@ -101,6 +103,7 @@ Only needed when testing live peer-to-peer teleconsultation video rooms:
 
 ```powershell
 cd signaling
+$env:JWT_SECRET="SAME_SECRET_AS_BACKEND_AT_LEAST_32_BYTES_LONG"
 npm start
 ```
 
