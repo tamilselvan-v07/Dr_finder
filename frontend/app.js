@@ -708,7 +708,7 @@ const SPECIALTIES = [
 ];
 
 const CANONICAL_VERIFIED_DOCTORS = [
-  { id: 'DOC_101', hpr: 'HPR_TN_63811', name: 'Dr. Tamilselvan V', qual: 'MD Gen Medicine', dept: 'General Medicine', hospitalName: 'Rajiv Gandhi Govt General Hospital (RGGGH)', district: 'chennai', districtName: 'Chennai', phone: '6381144959', status: 'in', presence: 'AVAILABLE' },
+  { id: 'DOC_101', hpr: 'HPR_TN_98765', name: 'Dr. Tamilselvan V', qual: 'MD Gen Medicine', dept: 'General Medicine', hospitalName: 'Rajiv Gandhi Govt General Hospital (RGGGH)', district: 'chennai', districtName: 'Chennai', phone: '9876543210', status: 'in', presence: 'AVAILABLE' },
   { id: 'DOC_102', hpr: 'HPR_TN_94869', name: 'Dr. Vishal K.R', qual: 'DM Cardiology', dept: 'Cardiology', hospitalName: 'Rajiv Gandhi Govt General Hospital (RGGGH)', district: 'chennai', districtName: 'Chennai', phone: '9486970923', status: 'in', presence: 'AVAILABLE' },
   { id: 'DOC_103', hpr: 'HPR_TN_73394', name: 'Dr. Rashid D', qual: 'MS Orthopedics', dept: 'Orthopedics', hospitalName: 'Stanley Govt Hospital', district: 'chennai', districtName: 'Chennai', phone: '7339408149', status: 'in', presence: 'AVAILABLE' },
   { id: 'DOC_104', hpr: 'HPR_TN_86107', name: 'Dr. Vignesh N', qual: 'DM Neurology', dept: 'Neurology', hospitalName: 'Kilpauk Medical College (KMC)', district: 'chennai', districtName: 'Chennai', phone: '8610757514', status: 'in', presence: 'AVAILABLE' },
@@ -14228,7 +14228,7 @@ function renderAdminAdminsTable() {
   if (!tbody) return;
 
   const admins = [
-    { id: 'ADMIN_101', name: 'Tamilselvan V', email: 'tamilselvan11494@gmail.com', designation: 'System Administrator (State Head)', status: 'ACTIVE' }
+    { id: 'ADMIN_101', name: 'Tamilselvan V', email: 'admin@medpulse.tn.gov.in', designation: 'System Administrator (State Head)', status: 'ACTIVE' }
   ];
 
   tbody.innerHTML = admins.map(a => `
@@ -14327,7 +14327,7 @@ function renderAdminUsersTable() {
   if (!tbody) return;
 
   const users = [
-    { id: 'ADMIN_101', name: 'Tamilselvan V', email: 'tamilselvan11494@gmail.com', role: 'admin', status: 'ACTIVE' },
+    { id: 'ADMIN_101', name: 'Tamilselvan V', email: 'admin@medpulse.tn.gov.in', role: 'admin', status: 'ACTIVE' },
     { id: 'DOC_101', name: 'Dr. Tamilselvan V', email: 'drtamilselvan@medpulse.tn.gov.in', role: 'doctor', status: 'ACTIVE' },
     { id: 'DOC_102', name: 'Dr. Vishal K.R', email: 'drvishalkr@medpulse.tn.gov.in', role: 'doctor', status: 'ACTIVE' },
     { id: 'NURSE_101', name: 'Sister Anitha R', email: 'anitha.n@medpulse.tn.gov.in', role: 'nurse', status: 'ACTIVE' },
@@ -14350,8 +14350,8 @@ function renderAdminAuditLogs() {
   if (!container) return;
 
   const logs = [
-    { id: 'LOG_101', time: '2026-08-25 06:30:00', admin: 'tamilselvan11494@gmail.com', action: 'ADMIN_LOGIN', target: 'System Control Gateway', status: 'SUCCESS' },
-    { id: 'LOG_102', time: '2026-08-25 06:15:00', admin: 'tamilselvan11494@gmail.com', action: 'SYSTEM_TELEMETRY_AUDIT', target: 'Database Schema medpulse_tn', status: 'SUCCESS' }
+    { id: 'LOG_101', time: '2026-08-25 06:30:00', admin: 'admin@medpulse.tn.gov.in', action: 'ADMIN_LOGIN', target: 'System Control Gateway', status: 'SUCCESS' },
+    { id: 'LOG_102', time: '2026-08-25 06:15:00', admin: 'admin@medpulse.tn.gov.in', action: 'SYSTEM_TELEMETRY_AUDIT', target: 'Database Schema medpulse_tn', status: 'SUCCESS' }
   ];
 
   container.innerHTML = logs.map(l => `
