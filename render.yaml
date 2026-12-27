@@ -1,0 +1,39 @@
+# Render Blueprint for Dr_finder (MedPulse TN) — Free Tier
+# All secret / environment-specific values use sync: false so Render prompts you
+# in the dashboard (never hardcode secrets in this file).
+services:
+  - type: web
+    name: dr-finder-backend
+    runtime: docker
+    plan: free
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: DB_URL
+        sync: false
+      - key: DB_USERNAME
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: CORS_ALLOWED_ORIGINS
+        sync: false
+      - key: APP_SEED_ENABLED
+        value: "false"
+      - key: JPA_DDL_AUTO
+        value: "update"
+
+  - type: web
+    name: dr-finder-signaling
+    runtime: docker
+    plan: free
+    rootDir: signaling
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /
+    envVars:
+      - key: JWT_SECRET
+        sync: false
+      - key: ALLOWED_ORIGINS
+        sync: false

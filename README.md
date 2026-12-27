@@ -125,6 +125,21 @@ node --check frontend/app.js
 node --check signaling/telemed_signaling_server.js
 ```
 
+## Free Cloud Deployment
+
+| Service | Free Host | Config File |
+| :--- | :--- | :--- |
+| Frontend (`frontend/`) | Netlify (or Vercel / GitHub Pages) | `netlify.toml` + `frontend/config.js` |
+| Backend (`backend/`) | Render (Docker, Free plan) | `backend/Dockerfile` + `render.yaml` |
+| Signaling (`signaling/`, optional) | Render (Docker, Free plan) | `signaling/Dockerfile` + `render.yaml` |
+| MySQL Database | Aiven Free MySQL (or TiDB Cloud Serverless) | Set `DB_URL` with `sslMode=REQUIRED` |
+
+Steps:
+1. Create a free MySQL database on Aiven/TiDB and copy its JDBC URL (`sslMode=REQUIRED`), user, and password.
+2. Deploy `render.yaml` on Render as a **Blueprint**; supply `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, a random 32+ byte `JWT_SECRET` (same value for backend & signaling), `CORS_ALLOWED_ORIGINS`, and `ALLOWED_ORIGINS`.
+3. Update the two live Render URLs inside `frontend/config.js` and commit.
+4. Connect the repo to Netlify (auto-reads `netlify.toml`, publishes `frontend/`).
+
 ## Git History
 
 - Pre-cleanup legacy snapshot (PHP, mock Laravel, Android wrappers, spreadsheet data) is preserved on branch `backup/pre-cleanup`.
