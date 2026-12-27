@@ -13539,6 +13539,240 @@ async function rejectDoctorApplicationPrompt() {
   renderDoctorApplicationsTable();
 }
 
+/* ================= LIVE SPRING BOOT CATALOG & DASHBOARD SYNC ================= */
+function mapBackendDoctorToUi(d) {
+  const district = d.district || 'Chennai';
+  return {
+    id: d.docCode || String(d.id || 'D1001'),
+    docCode: d.docCode || String(d.id || 'D1001'),
+    hpr: d.hprId || 'HPR_VERIFIED',
+    name: d.doctorName || 'Doctor',
+    qual: d.qualification || 'MBBS',
+    dept: d.department || 'General Medicine',
+    hospitalName: d.hospitalName || 'Government Hospital',
+    district: district.toLowerCase(),
+    districtName: district,
+    cabin: d.cabin || 'OPD Cabin',
+    status: String(d.status || 'IN').toLowerCase(),
+    presence: String(d.status || 'IN').toUpperCase() === 'IN' ? 'AVAILABLE' : (String(d.status).toUpperCase() === 'EMR' ? 'BUSY' : 'OFFLINE'),
+    note: d.note || '',
+    lat: d.lat != null ? Number(d.lat) : null,
+    lng: d.lon != null ? Number(d.lon) : null,
+    opdStartTime: d.opdStartTime || null,
+    opdEndTime: d.opdEndTime || null,
+    distKm: null
+  };
+}
+
+function groupBackendBloodBanks(rows) {
+  const byKey = new Map();
+  rows.forEach((row) => {
+    const key = `${row.bloodBankName || ''}|${row.district || ''}`.toLowerCase();
+    if (!byKey.has(key)) {
+      byKey.set(key, {
+        id: `BB_${row.id || byKey.size + 1}`,
+        name: row.bloodBankName || 'Blood Bank',
+        district: String(row.district || '').toLowerCase(),
+        city: row.address || row.district || 'Tamil Nadu',
+        phone: row.contact || '',
+        lat: row.lat != null ? Number(row.lat) : null,
+        lng: row.lon != null ? Number(row.lon) : null,
+        lastUpdated: 'Live (MySQL)',
+        stocks: { 'A+': 0, 'A-': 0, 'B+': 0, 'B-': 0, 'O+': 0, 'O-': 0, 'AB+': 0, 'AB-': 0 },
+        distKm: null
+      });
+    }
+    const entry = byKey.get(key);
+    if (row.bloodGroup) {
+      entry.stocks[String(row.bloodGroup).trim()] = Number(row.units || 0);
+    }
+  });
+  return Array.from(byKey.values());
+}
+
+async function syncCatalogFromBackend() {
+  try {
+    const docRes = await fetch(`${API_BASE}/doctors`);
+    if (docRes.ok) {
+      const payload = await docRes.json().catch(() => null);
+      if (payload && payload.success && Array.isArray(payload.data) && payload.data.length > 0) {
+        const liveDocs = payload.data.map(mapBackendDoctorToUi);
+        DOCTORS.length = 0;
+        DOCTORS.push(...liveDocs);
+        if (typeof filteredDoctors !== 'undefined' && Array.isArray(filteredDoctors)) {
+          filteredDoctors.length = 0;
+          filteredDoctors.push(...liveDocs);
+        }
+        if (document.getElementById('doctor-grid') && typeof renderDoctorGrid === 'function') renderDoctorGrid();
+        if (document.getElementById('queue-grid') && typeof renderQueueGrid === 'function') renderQueueGrid();
+        if (document.getElementById('telemed-grid') && typeof renderTelemedGrid === 'function') renderTelemedGrid();
+      }
+    }
+  } catch (e) {
+    console.log('[MedPulse] Doctors API offline — using local catalog fallback.');
+  }
+
+  try {
+    const bbRes = await fetch(`${API_BASE}/facilities/blood-banks`);
+    if (bbRes.ok) {
+      const payload = await bbRes.json().catch(() => null);
+      if (payload && payload.success && Array.isArray(payload.data) && payload.data.length > 0) {
+        const grouped = groupBackendBloodBanks(payload.data);
+        BLOOD_BANKS.length = 0;
+        BLOOD_BANKS.push(...grouped);
+        if (document.getElementById('blood-grid') && typeof renderBloodGrid === 'function') renderBloodGrid(BLOOD_BANKS);
+      }
+    }
+  } catch (e) {
+    console.log('[MedPulse] Blood bank API offline — using local catalog fallback.');
+  }
+
+  try {
+    const hospRes = await fetch(`${API_BASE}/facilities/hospitals`);
+    if (hospRes.ok) {
+      const payload = await hospRes.json().catch(() => null);
+      if (payload && payload.success && Array.isArray(payload.data)) {
+        window.LIVE_HOSPITALS = payload.data;
+      }
+    }
+  } catch (e) {}
+}
+
+async function hydrateRoleDashboards(user) {
+  const role = user && user.role ? String(user.role).toLowerCase() : '';
+  const headers = getMedPulseAuthHeaders();
+
+  // Patient Dashboard live appointments
+  const patientList = document.getElementById('patientAppointmentsList');
+  if (patientList) {
+    try {
+      const res = await fetch(`${API_BASE}/appointments/my`, { headers });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data || !data.success) {
+        patientList.innerHTML = `<div class="py-4 text-center text-red-500 font-semibold">${escapeHtml((data && data.message) || 'Unable to load appointments.')}</div>`;
+      } else if (!Array.isArray(data.data) || data.data.length === 0) {
+        patientList.innerHTML = `<div class="py-6 text-center text-slate-500">No appointments booked yet. Visit <a href="doctors.html" class="text-blue-600 font-bold underline">Find Doctors</a> to book one.</div>`;
+      } else {
+        patientList.innerHTML = data.data.map(a => `
+          <div class="py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+            <div>
+              <div class="font-bold text-slate-900">${escapeHtml(a.doctorName)} <span class="text-xs font-mono text-blue-600">(${escapeHtml(a.docCode)})</span></div>
+              <div class="text-xs text-slate-500">${escapeHtml(a.department)} · ${escapeHtml(a.hospitalName)} · ${escapeHtml(a.appointmentDate)} ${escapeHtml(a.timeSlot)}</div>
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-slate-100 text-slate-700 font-mono">Token #${escapeHtml(a.tokenNumber ?? '-')}</span>
+              <span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-blue-100 text-blue-700">${escapeHtml(a.status)}</span>
+            </div>
+          </div>
+        `).join('');
+      }
+    } catch (e) {
+      patientList.innerHTML = `<div class="py-4 text-center text-amber-600 font-semibold">Backend offline — showing local fallback mode.</div>`;
+    }
+  }
+
+  // Nurse Dashboard live queue
+  const nurseList = document.getElementById('nurseAppointmentsList');
+  if (nurseList) {
+    try {
+      const docRes = await fetch(`${API_BASE}/doctors`, { headers });
+      const docJson = docRes.ok ? await docRes.json().catch(() => null) : null;
+      const docs = (docJson && Array.isArray(docJson.data)) ? docJson.data : [];
+      const docKpi = document.getElementById('nurse-kpi-doctors');
+      if (docKpi) docKpi.textContent = `${docs.length} Specialists`;
+
+      const firstDoc = docs.length > 0 ? docs[0].docCode : 'D1001';
+      const qRes = await fetch(`${API_BASE}/appointments/queue?docCode=${encodeURIComponent(firstDoc)}`, { headers });
+      const qJson = qRes.ok ? await qRes.json().catch(() => null) : null;
+      const queue = (qJson && Array.isArray(qJson.data)) ? qJson.data : [];
+      const qKpi = document.getElementById('nurse-kpi-queue');
+      if (qKpi) qKpi.textContent = `${queue.length} Patients`;
+
+      if (queue.length === 0) {
+        nurseList.innerHTML = `<div class="py-6 text-center text-slate-500">No patients currently queued for ${escapeHtml(firstDoc)}.</div>`;
+      } else {
+        nurseList.innerHTML = queue.map(a => `
+          <div class="py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+            <div>
+              <div class="font-bold text-slate-900">Token #${escapeHtml(a.tokenNumber ?? '-')} — ${escapeHtml(a.patientName)}</div>
+              <div class="text-xs text-slate-500">${escapeHtml(a.doctorName)} · ${escapeHtml(a.appointmentDate)} ${escapeHtml(a.timeSlot)}</div>
+            </div>
+            <span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-indigo-100 text-indigo-700">${escapeHtml(a.status)}</span>
+          </div>
+        `).join('');
+      }
+    } catch (e) {
+      nurseList.innerHTML = `<div class="py-4 text-center text-amber-600 font-semibold">Unable to reach OPD queue API.</div>`;
+    }
+  }
+
+  // Admin Dashboard live summary, users, and doctors
+  if (role === 'admin' && document.getElementById('adminCountsGrid')) {
+    try {
+      const [sumRes, usersRes, docsRes] = await Promise.all([
+        fetch(`${API_BASE}/admin/summary`, { headers }),
+        fetch(`${API_BASE}/admin/users`, { headers }),
+        fetch(`${API_BASE}/doctors`, { headers })
+      ]);
+
+      if (sumRes.ok) {
+        const s = await sumRes.json().catch(() => null);
+        if (s && s.success && s.data) {
+          const set = (id, val) => { const el = document.getElementById(id); if (el && val != null) el.textContent = String(val); };
+          set('count-doctors', s.data.totalDoctors);
+          set('count-appointments', s.data.totalAppointments);
+          set('count-facilities', s.data.totalHospitals);
+        }
+      }
+
+      if (usersRes.ok) {
+        const u = await usersRes.json().catch(() => null);
+        if (u && u.success && Array.isArray(u.data)) {
+          const countRole = (r) => u.data.filter(x => String(x.role || '').toLowerCase() === r).length;
+          const set = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = String(val); };
+          set('count-patients', countRole('patient'));
+          set('count-nurses', countRole('nurse'));
+          set('count-admins', countRole('admin'));
+
+          const tbody = document.getElementById('adminUsersTableBody');
+          if (tbody) {
+            tbody.innerHTML = u.data.map(row => `
+              <tr class="hover:bg-slate-50 transition">
+                <td class="p-3 font-mono font-bold text-purple-700">${escapeHtml(row.id)}</td>
+                <td class="p-3 font-bold text-slate-900">${escapeHtml(row.name)}</td>
+                <td class="p-3 text-slate-600">${escapeHtml(row.email)}</td>
+                <td class="p-3 uppercase font-bold text-[10px] text-purple-800">${escapeHtml(row.role)}</td>
+                <td class="p-3"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">ACTIVE</span></td>
+              </tr>
+            `).join('');
+          }
+        }
+      }
+
+      if (docsRes.ok) {
+        const d = await docsRes.json().catch(() => null);
+        if (d && d.success && Array.isArray(d.data)) {
+          const docBody = document.getElementById('adminDoctorsTableBody');
+          if (docBody && d.data.length > 0) {
+            docBody.innerHTML = d.data.map(doc => `
+              <tr class="hover:bg-slate-50 transition">
+                <td class="p-3 font-mono font-bold text-teal-700">${escapeHtml(doc.docCode)}</td>
+                <td class="p-3 font-bold text-slate-900">${escapeHtml(doc.doctorName)}</td>
+                <td class="p-3 text-slate-600">${escapeHtml(doc.department)}</td>
+                <td class="p-3 text-slate-600">${escapeHtml(doc.hospitalName)}</td>
+                <td class="p-3 text-slate-600">${escapeHtml(doc.district)}</td>
+                <td class="p-3"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">${escapeHtml(doc.status)}</span></td>
+              </tr>
+            `).join('');
+          }
+        }
+      }
+    } catch (e) {
+      console.log('[MedPulse] Admin live telemetry sync offline.');
+    }
+  }
+}
+
 /* Page Initialization */
 document.addEventListener('DOMContentLoaded', () => {
   console.log('[MedPulse] DOMContentLoaded started');
@@ -13587,7 +13821,10 @@ document.addEventListener('DOMContentLoaded', () => {
       }, 60000);
     }
     
-    // Execute Role Guard Enforcement
+    // Hydrate live catalogs from Spring Boot MySQL API (graceful fallback if offline)
+    if (typeof syncCatalogFromBackend === 'function') syncCatalogFromBackend();
+
+    // Execute Role Guard Enforcement (and hydrate role-protected dashboards on success)
     if (typeof enforceRoleGuard === 'function') enforceRoleGuard();
   } catch (err) {
     console.error('[MedPulse Startup Error]', err);
@@ -13743,6 +13980,10 @@ async function enforceRoleGuard() {
 
   const nameEl = document.getElementById('userNameDisplay');
   if (nameEl && check.user.name) nameEl.textContent = check.user.name;
+
+  if (typeof hydrateRoleDashboards === 'function') {
+    hydrateRoleDashboards(check.user);
+  }
 }
 
 /* Admin Dashboard Helper Functions */

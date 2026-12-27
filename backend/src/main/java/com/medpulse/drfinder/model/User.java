@@ -36,7 +36,7 @@ public class User {
     @Column(nullable = false)
     private boolean active = true;
 
-    @Column(name = "token_version", nullable = false)
+    @Column(name = "token_version", nullable = false, columnDefinition = "int not null default 0")
     private int tokenVersion = 0;
 
     @Column(name = "created_at", nullable = false, updatable = false)
