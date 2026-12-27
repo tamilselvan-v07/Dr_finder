@@ -2188,20 +2188,217 @@ const telemedWebRTCAdapter = {
   env: window.MEDPULSE_ENV || 'production', // 'production', 'development', 'demo'
   signalingServerUrl: typeof getMedPulseSignalingUrl === 'function' ? getMedPulseSignalingUrl() : (window.MEDPULSE_SIGNALING_URL || 'ws://127.0.0.1:8081'),
   ws: null,
+  roomId: null,
   peerConnection: null,
+  localStream: null,
+  remoteStream: null,
+  pendingIceCandidates: [],
+  onStateChange: null,
   stunServers: [
     { urls: 'stun:stun.l.google.com:19302' },
     { urls: 'stun:stun1.l.google.com:19302' }
   ],
 
+  _emit(state, message) {
+    this.state = state;
+    if (typeof this.onStateChange === 'function') {
+      this.onStateChange(state, message);
+    }
+  },
+
+  async ensureLocalStream() {
+    if (this.localStream) return this.localStream;
+    if (typeof navigator === 'undefined' || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      return null;
+    }
+    try {
+      this.localStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+      const localVideo = document.getElementById('local-video');
+      const fallback = document.getElementById('local-avatar-fallback');
+      if (localVideo) {
+        localVideo.srcObject = this.localStream;
+        localVideo.classList.remove('hidden');
+      }
+      if (fallback) fallback.classList.add('hidden');
+      return this.localStream;
+    } catch (e) {
+      try {
+        // Fallback to audio-only if camera is unavailable or denied
+        this.localStream = await navigator.mediaDevices.getUserMedia({ video: false, audio: true });
+        return this.localStream;
+      } catch {
+        return null;
+      }
+    }
+  },
+
+  async createPeerConnection() {
+    if (this.peerConnection) {
+      return this.peerConnection;
+    }
+    if (typeof RTCPeerConnection === 'undefined') {
+      this._emit('SERVICE_UNAVAILABLE', 'WebRTC is not supported in this browser.');
+      return null;
+    }
+
+    const pc = new RTCPeerConnection({ iceServers: this.stunServers });
+    this.peerConnection = pc;
+
+    const localStream = await this.ensureLocalStream();
+    if (localStream) {
+      localStream.getTracks().forEach((track) => pc.addTrack(track, localStream));
+    }
+
+    this.remoteStream = typeof MediaStream !== 'undefined' ? new MediaStream() : null;
+    const remoteVideo = document.getElementById('remote-video');
+
+    pc.ontrack = (event) => {
+      if (event.streams && event.streams[0]) {
+        this.remoteStream = event.streams[0];
+      } else if (this.remoteStream && event.track) {
+        this.remoteStream.addTrack(event.track);
+      }
+      if (remoteVideo && this.remoteStream) {
+        remoteVideo.srcObject = this.remoteStream;
+        remoteVideo.classList.remove('hidden');
+      }
+      this._emit('DOCTOR_CONNECTED', '● LIVE WEBRTC STREAM CONNECTED WITH PARTICIPANT');
+    };
+
+    pc.onicecandidate = (event) => {
+      if (event.candidate && this.ws && this.ws.readyState === 1 && this.roomId) {
+        this.ws.send(JSON.stringify({
+          type: 'ICE_CANDIDATE',
+          roomId: this.roomId,
+          candidate: event.candidate
+        }));
+      }
+    };
+
+    pc.onconnectionstatechange = () => {
+      const s = pc.connectionState;
+      if (s === 'connected') {
+        this._emit('DOCTOR_CONNECTED', '● LIVE WEBRTC STREAM CONNECTED WITH PARTICIPANT');
+      } else if (s === 'failed' || s === 'disconnected') {
+        this._emit('WAITING_FOR_DOCTOR', 'Connection interrupted — attempting to recover...');
+      } else if (s === 'closed') {
+        this._hideRemoteVideo();
+      }
+    };
+
+    return pc;
+  },
+
+  async flushPendingIce() {
+    if (!this.peerConnection || !this.peerConnection.remoteDescription) return;
+    while (this.pendingIceCandidates.length > 0) {
+      const candidate = this.pendingIceCandidates.shift();
+      try {
+        await this.peerConnection.addIceCandidate(new RTCIceCandidate(candidate));
+      } catch (e) {
+        console.warn('[WebRTC] Failed to add queued ICE candidate:', e.message);
+      }
+    }
+  },
+
+  async startOffer() {
+    const pc = await this.createPeerConnection();
+    if (!pc || !this.ws || this.ws.readyState !== 1) return;
+    const offer = await pc.createOffer({ offerToReceiveAudio: true, offerToReceiveVideo: true });
+    await pc.setLocalDescription(offer);
+    this.ws.send(JSON.stringify({
+      type: 'OFFER',
+      roomId: this.roomId,
+      sdp: offer.sdp,
+      sdpType: offer.type
+    }));
+  },
+
+  async handleOffer(msg) {
+    const pc = await this.createPeerConnection();
+    if (!pc || !this.ws || this.ws.readyState !== 1) return;
+    await pc.setRemoteDescription(new RTCSessionDescription({ type: msg.sdpType || 'offer', sdp: msg.sdp }));
+    await this.flushPendingIce();
+    const answer = await pc.createAnswer();
+    await pc.setLocalDescription(answer);
+    this.ws.send(JSON.stringify({
+      type: 'ANSWER',
+      roomId: this.roomId,
+      sdp: answer.sdp,
+      sdpType: answer.type
+    }));
+  },
+
+  async handleAnswer(msg) {
+    if (!this.peerConnection) return;
+    await this.peerConnection.setRemoteDescription(new RTCSessionDescription({ type: msg.sdpType || 'answer', sdp: msg.sdp }));
+    await this.flushPendingIce();
+  },
+
+  async handleIceCandidate(msg) {
+    if (!msg.candidate) return;
+    if (this.peerConnection && this.peerConnection.remoteDescription) {
+      try {
+        await this.peerConnection.addIceCandidate(new RTCIceCandidate(msg.candidate));
+      } catch (e) {
+        console.warn('[WebRTC] Failed to add ICE candidate:', e.message);
+      }
+    } else {
+      this.pendingIceCandidates.push(msg.candidate);
+    }
+  },
+
+  _hideRemoteVideo() {
+    const remoteVideo = document.getElementById('remote-video');
+    if (remoteVideo) {
+      remoteVideo.srcObject = null;
+      remoteVideo.classList.add('hidden');
+    }
+  },
+
+  _closePeer() {
+    if (this.peerConnection) {
+      try {
+        this.peerConnection.ontrack = null;
+        this.peerConnection.onicecandidate = null;
+        this.peerConnection.onconnectionstatechange = null;
+        this.peerConnection.close();
+      } catch (e) {}
+      this.peerConnection = null;
+    }
+    this.pendingIceCandidates = [];
+    this._hideRemoteVideo();
+  },
+
+  endCall() {
+    this.state = 'CALL_ENDED';
+    try {
+      if (this.ws && this.ws.readyState === 1 && this.roomId) {
+        this.ws.send(JSON.stringify({ type: 'LEAVE_ROOM', roomId: this.roomId }));
+      }
+    } catch (e) {}
+    this._closePeer();
+    if (this.localStream) {
+      this.localStream.getTracks().forEach((t) => {
+        try { t.stop(); } catch (e) {}
+      });
+      this.localStream = null;
+    }
+    if (this.ws) {
+      try { this.ws.close(); } catch (e) {}
+      this.ws = null;
+    }
+    this.roomId = null;
+  },
+
   initCall(appointmentId, onStateChange) {
-    this.state = 'CONNECTING';
-    if (onStateChange) onStateChange(this.state, 'Connecting to MedPulse WebRTC Gateway...');
-    
+    this.onStateChange = onStateChange || null;
+    this.roomId = String(appointmentId || 'ROOM-DEMO').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 64) || 'ROOM-DEMO';
+    this._emit('CONNECTING', 'Connecting to MedPulse WebRTC Gateway...');
+
     const token = getAuthToken();
     if (!token) {
-      this.state = 'SERVICE_UNAVAILABLE';
-      if (onStateChange) onStateChange('SERVICE_UNAVAILABLE', 'Sign in required to join a teleconsultation video room.');
+      this._emit('SERVICE_UNAVAILABLE', 'Sign in required to join a teleconsultation video room.');
       return;
     }
 
@@ -2209,61 +2406,65 @@ const telemedWebRTCAdapter = {
       const wsUrl = `${this.signalingServerUrl}?token=${encodeURIComponent(token)}`;
       this.ws = new WebSocket(wsUrl);
 
-      this.ws.onopen = () => {
-        this.state = 'WAITING_FOR_DOCTOR';
-        if (onStateChange) onStateChange('WAITING_FOR_DOCTOR', 'Connected to Signaling Gateway. Waiting for participant to join...');
+      this.ws.onopen = async () => {
+        await this.ensureLocalStream();
+        this._emit('WAITING_FOR_DOCTOR', 'Connected to Signaling Gateway. Waiting for participant to join...');
         this.ws.send(JSON.stringify({
           type: 'JOIN_ROOM',
-          roomId: appointmentId || 'ROOM-DEMO'
+          roomId: this.roomId
         }));
       };
 
-      this.ws.onmessage = (event) => {
+      this.ws.onmessage = async (event) => {
         try {
           const msg = JSON.parse(event.data);
           if (msg.type === 'ROOM_JOINED') {
             if (msg.existingPeersCount > 0) {
-              this.state = 'DOCTOR_CONNECTED';
-              if (onStateChange) onStateChange('DOCTOR_CONNECTED', '● LIVE WEBRTC STREAM CONNECTED WITH PARTICIPANT');
+              this._emit('CONNECTING', 'Participant found — negotiating encrypted WebRTC stream...');
+              await this.startOffer();
             }
           } else if (msg.type === 'PEER_JOINED') {
-            this.state = 'DOCTOR_CONNECTED';
-            if (onStateChange) onStateChange('DOCTOR_CONNECTED', '● PARTICIPANT ENTERED ROOM (LIVE)');
+            this._emit('CONNECTING', 'Participant entered room — establishing peer connection...');
+          } else if (msg.type === 'OFFER') {
+            await this.handleOffer(msg);
+          } else if (msg.type === 'ANSWER') {
+            await this.handleAnswer(msg);
+          } else if (msg.type === 'ICE_CANDIDATE') {
+            await this.handleIceCandidate(msg);
           } else if (msg.type === 'CALL_ENDED' || msg.type === 'PEER_LEFT') {
-            this.state = 'CALL_ENDED';
-            if (onStateChange) onStateChange('CALL_ENDED', 'Participant disconnected from consultation.');
+            this._closePeer();
+            this._emit('CALL_ENDED', 'Participant disconnected from consultation.');
+          } else if (msg.type === 'ERROR') {
+            console.warn('[Signaling Server Error]', msg.message);
           }
-        } catch (e) {}
+        } catch (e) {
+          console.error('[WebRTC Message Error]', e);
+        }
       };
 
       this.ws.onerror = () => {
         if (this.env === 'production') {
-          this.state = 'SERVICE_UNAVAILABLE';
-          if (onStateChange) onStateChange('SERVICE_UNAVAILABLE', 'MedPulse Teleconsultation service is temporarily unavailable. Please try again later.');
+          this._emit('SERVICE_UNAVAILABLE', 'MedPulse Teleconsultation service is temporarily unavailable. Please try again later.');
         } else {
-          this.state = 'DEMO_MODE';
-          if (onStateChange) onStateChange('DEMO_MODE', 'Signaling server unavailable. Operating in Local Camera Demo Mode.');
+          this._emit('DEMO_MODE', 'Signaling server unavailable. Operating in Local Camera Demo Mode.');
         }
       };
 
       this.ws.onclose = () => {
         if (this.state !== 'CALL_ENDED') {
+          this._closePeer();
           if (this.env === 'production') {
-            this.state = 'SERVICE_UNAVAILABLE';
-            if (onStateChange) onStateChange('SERVICE_UNAVAILABLE', 'MedPulse Teleconsultation service is temporarily unavailable. Please try again later.');
+            this._emit('SERVICE_UNAVAILABLE', 'MedPulse Teleconsultation service is temporarily unavailable. Please try again later.');
           } else {
-            this.state = 'DEMO_MODE';
-            if (onStateChange) onStateChange('DEMO_MODE', 'Operating in Local Camera Demo Mode.');
+            this._emit('DEMO_MODE', 'Operating in Local Camera Demo Mode.');
           }
         }
       };
     } catch (e) {
       if (this.env === 'production') {
-        this.state = 'SERVICE_UNAVAILABLE';
-        if (onStateChange) onStateChange('SERVICE_UNAVAILABLE', 'MedPulse Teleconsultation service is temporarily unavailable. Please try again later.');
+        this._emit('SERVICE_UNAVAILABLE', 'MedPulse Teleconsultation service is temporarily unavailable. Please try again later.');
       } else {
-        this.state = 'DEMO_MODE';
-        if (onStateChange) onStateChange('DEMO_MODE', 'Operating in Local Camera Demo Mode.');
+        this._emit('DEMO_MODE', 'Operating in Local Camera Demo Mode.');
       }
     }
   }
@@ -3442,28 +3643,36 @@ function switchRoomTab(tab) {
 function toggleMic() {
   const btn = document.getElementById('btn-mic');
   if (!btn) return;
-  if (btn.classList.contains('bg-red-600')) {
-    btn.classList.remove('bg-red-600');
-    btn.classList.add('bg-slate-800');
-    btn.innerHTML = '<i class="fa-solid fa-microphone"></i>';
-  } else {
+  const muting = !btn.classList.contains('bg-red-600');
+  if (telemedWebRTCAdapter && telemedWebRTCAdapter.localStream) {
+    telemedWebRTCAdapter.localStream.getAudioTracks().forEach(t => { t.enabled = !muting; });
+  }
+  if (muting) {
     btn.classList.add('bg-red-600');
     btn.classList.remove('bg-slate-800');
     btn.innerHTML = '<i class="fa-solid fa-microphone-slash"></i>';
+  } else {
+    btn.classList.remove('bg-red-600');
+    btn.classList.add('bg-slate-800');
+    btn.innerHTML = '<i class="fa-solid fa-microphone"></i>';
   }
 }
 
 function toggleCamera() {
   const btn = document.getElementById('btn-cam');
   if (!btn) return;
-  if (btn.classList.contains('bg-red-600')) {
-    btn.classList.remove('bg-red-600');
-    btn.classList.add('bg-slate-800');
-    btn.innerHTML = '<i class="fa-solid fa-video"></i>';
-  } else {
+  const turningOff = !btn.classList.contains('bg-red-600');
+  if (telemedWebRTCAdapter && telemedWebRTCAdapter.localStream) {
+    telemedWebRTCAdapter.localStream.getVideoTracks().forEach(t => { t.enabled = !turningOff; });
+  }
+  if (turningOff) {
     btn.classList.add('bg-red-600');
     btn.classList.remove('bg-slate-800');
     btn.innerHTML = '<i class="fa-solid fa-video-slash"></i>';
+  } else {
+    btn.classList.remove('bg-red-600');
+    btn.classList.add('bg-slate-800');
+    btn.innerHTML = '<i class="fa-solid fa-video"></i>';
   }
 }
 

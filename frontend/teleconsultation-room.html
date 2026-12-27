@@ -139,7 +139,10 @@
       <!-- MAIN DOCTOR VIDEO SCREEN AREA -->
       <div class="relative bg-slate-900 border border-slate-800 rounded-3xl overflow-hidden min-h-[380px] md:min-h-[460px] flex items-center justify-center shadow-2xl group">
         
-        <!-- DOCTOR VIDEO STREAM / SIMULATED WEBRTC FEED -->
+        <!-- REMOTE WEBRTC VIDEO STREAM -->
+        <video id="remote-video" class="w-full h-full object-cover hidden absolute inset-0 z-10" autoplay playsinline></video>
+
+        <!-- DOCTOR VIDEO STREAM / FALLBACK AVATAR -->
         <div id="doctor-video-feed" class="w-full h-full absolute inset-0 flex flex-col items-center justify-center bg-gradient-to-b from-slate-900 via-slate-900 to-slate-950 p-6 text-center">
           <div class="relative mb-4">
             <div class="w-28 h-28 md:w-36 md:h-36 rounded-full bg-emerald-500/10 border-4 border-emerald-500/30 flex items-center justify-center text-4xl md:text-5xl font-extrabold text-emerald-400 shadow-2xl">
@@ -159,7 +162,7 @@
 
         <!-- PATIENT PIP (PICTURE-IN-PICTURE) MINI CAMERA PREVIEW -->
         <div class="absolute bottom-4 right-4 w-32 md:w-44 aspect-video bg-slate-950 border-2 border-slate-700 rounded-2xl overflow-hidden shadow-2xl z-20 flex items-center justify-center">
-          <video id="local-video" class="w-full h-full object-cover hidden" autoplay muted></video>
+          <video id="local-video" class="w-full h-full object-cover hidden" autoplay muted playsinline></video>
           <div id="local-avatar-fallback" class="flex flex-col items-center justify-center text-center p-2">
             <div class="w-9 h-9 rounded-full bg-blue-500/20 text-blue-400 border border-blue-500/40 flex items-center justify-center font-bold text-xs mb-1">
               U
