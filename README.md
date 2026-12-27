@@ -80,6 +80,7 @@ chmod +x mvnw
 
 #### Key REST Endpoints (`/api/v1`)
 
+- **Interactive API Docs (Swagger UI):** `http://localhost:8080/swagger-ui.html` (OpenAPI JSON: `/v3/api-docs`)
 - **Health:** `GET /health`
 - **Auth & RBAC:** `POST /auth/register`, `POST /auth/login`, `POST /auth/logout`, `GET /auth/me`
 - **Doctors & Availability:** `GET /doctors`, `GET /doctors/{docCode}`, `PATCH /doctors/{docCode}/status`, `POST /doctors/applications`

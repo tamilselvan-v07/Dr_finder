@@ -26,11 +26,22 @@ public class DoctorController {
     }
 
     @GetMapping
-    public ApiResponse<List<Doctor>> listDoctors(
+    public ResponseEntity<ApiResponse<List<Doctor>>> listDoctors(
             @RequestParam(required = false) String district,
             @RequestParam(required = false) String department,
-            @RequestParam(required = false) DoctorStatus status) {
-        return ApiResponse.ok(doctorService.findDoctors(district, department, status));
+            @RequestParam(required = false) DoctorStatus status,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "100") int size) {
+        List<Doctor> all = doctorService.findDoctors(district, department, status);
+        int safePage = Math.max(page, 0);
+        int safeSize = Math.min(Math.max(size, 1), 200);
+        int from = Math.min(safePage * safeSize, all.size());
+        int to = Math.min(from + safeSize, all.size());
+        return ResponseEntity.ok()
+                .header("X-Total-Count", String.valueOf(all.size()))
+                .header("X-Page", String.valueOf(safePage))
+                .header("X-Page-Size", String.valueOf(safeSize))
+                .body(ApiResponse.ok(all.subList(from, to)));
     }
 
     @GetMapping("/{docCode}")

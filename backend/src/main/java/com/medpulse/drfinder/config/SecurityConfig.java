@@ -40,8 +40,8 @@ public class SecurityConfig {
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
 
-                // Public health & auth endpoints
-                .requestMatchers(HttpMethod.GET, "/api/v1/health").permitAll()
+                // Public health, docs & auth endpoints
+                .requestMatchers(HttpMethod.GET, "/api/v1/health", "/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/v1/auth/register", "/api/v1/auth/login", "/api/v1/auth/logout").permitAll()
 
                 // Public directory & facility read endpoints

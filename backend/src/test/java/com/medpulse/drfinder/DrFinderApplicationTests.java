@@ -1,20 +1,25 @@
 package com.medpulse.drfinder;
 
 import com.medpulse.drfinder.controller.AppointmentController;
+import com.medpulse.drfinder.dto.admin.CreateDoctorAccountRequest;
+import com.medpulse.drfinder.dto.admin.ResetPasswordRequest;
 import com.medpulse.drfinder.dto.appointment.AppointmentCreateRequest;
 import com.medpulse.drfinder.dto.appointment.AppointmentRescheduleRequest;
 import com.medpulse.drfinder.dto.doctor.DoctorStatusUpdateRequest;
 import com.medpulse.drfinder.exception.GlobalExceptionHandler;
 import com.medpulse.drfinder.model.Appointment;
 import com.medpulse.drfinder.model.AppointmentStatus;
+import com.medpulse.drfinder.model.Doctor;
 import com.medpulse.drfinder.model.DoctorStatus;
 import com.medpulse.drfinder.model.Role;
 import com.medpulse.drfinder.model.User;
 import com.medpulse.drfinder.repository.AppointmentRepository;
 import com.medpulse.drfinder.repository.DoctorApplicationRepository;
 import com.medpulse.drfinder.repository.DoctorRepository;
+import com.medpulse.drfinder.repository.HospitalRepository;
 import com.medpulse.drfinder.repository.UserRepository;
 import com.medpulse.drfinder.security.JwtService;
+import com.medpulse.drfinder.service.AdminService;
 import com.medpulse.drfinder.service.AppointmentService;
 import com.medpulse.drfinder.service.AuthService;
 import com.medpulse.drfinder.service.DoctorService;
@@ -200,5 +205,66 @@ class DrFinderApplicationTests {
         var res = handler.handleConflict(new DataIntegrityViolationException("duplicate key"));
         assertEquals(HttpStatus.CONFLICT, res.getStatusCode());
         assertEquals("CONFLICT", res.getBody().getError());
+    }
+
+    @Test
+    void adminDtosRejectWeakPasswords() {
+        var weakReset = new ResetPasswordRequest("short");
+        assertFalse(validator.validate(weakReset).isEmpty());
+
+        var weakDoc = new CreateDoctorAccountRequest(
+                "D2001", "Dr. New", "new@medpulse.tn.gov.in", "12345",
+                "Cardiology", "RGGGH", "Chennai", "MD", "HPR_999", "Cabin 2", "9876543210");
+        assertFalse(validator.validate(weakDoc).isEmpty());
+    }
+
+    @Test
+    void adminResetPasswordEnforcesRoleMatchAndRevokesTokens() {
+        UserRepository userRepo = Mockito.mock(UserRepository.class);
+        DoctorRepository docRepo = Mockito.mock(DoctorRepository.class);
+        DoctorApplicationRepository appRepo = Mockito.mock(DoctorApplicationRepository.class);
+        AppointmentRepository aptRepo = Mockito.mock(AppointmentRepository.class);
+        HospitalRepository hospRepo = Mockito.mock(HospitalRepository.class);
+
+        User adminUser = new User();
+        adminUser.setEmail("admin@medpulse.tn.gov.in");
+        adminUser.setRole(Role.ADMIN);
+        adminUser.setTokenVersion(1);
+        when(userRepo.findByEmailIgnoreCase("admin@medpulse.tn.gov.in")).thenReturn(Optional.of(adminUser));
+        when(userRepo.save(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        AdminService svc = new AdminService(appRepo, docRepo, userRepo, aptRepo, hospRepo, new BCryptPasswordEncoder());
+
+        // Mismatched {role} segment rejected
+        assertThrows(IllegalArgumentException.class,
+                () -> svc.resetPassword("nurses", "admin@medpulse.tn.gov.in", "NewStrong@123"));
+
+        // Matching role succeeds and increments tokenVersion
+        svc.resetPassword("admins", "admin@medpulse.tn.gov.in", "NewStrong@123");
+        assertEquals(2, adminUser.getTokenVersion());
+    }
+
+    @Test
+    void adminCreateDoctorAccountCreatesUserAndDoctorRow() {
+        UserRepository userRepo = Mockito.mock(UserRepository.class);
+        DoctorRepository docRepo = Mockito.mock(DoctorRepository.class);
+        DoctorApplicationRepository appRepo = Mockito.mock(DoctorApplicationRepository.class);
+        AppointmentRepository aptRepo = Mockito.mock(AppointmentRepository.class);
+        HospitalRepository hospRepo = Mockito.mock(HospitalRepository.class);
+
+        when(userRepo.existsByEmailIgnoreCase("newdoc@medpulse.tn.gov.in")).thenReturn(false);
+        when(userRepo.save(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(docRepo.existsByDocCodeIgnoreCase("D2001")).thenReturn(false);
+        when(docRepo.save(any(Doctor.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        AdminService svc = new AdminService(appRepo, docRepo, userRepo, aptRepo, hospRepo, new BCryptPasswordEncoder());
+        var req = new CreateDoctorAccountRequest(
+                "d2001", "Dr. Priya", "newdoc@medpulse.tn.gov.in", "StrongPass@123",
+                "Pediatrics", "Coimbatore GH", "Coimbatore", "MD Pediatrics", "HPR_2001", "Cabin 5", "9876543210");
+
+        var dto = svc.createDoctorAccount(req);
+        assertEquals("doctor", dto.role());
+        assertEquals("D2001", dto.linkedDocCode());
+        Mockito.verify(docRepo).save(any(Doctor.class));
     }
 }

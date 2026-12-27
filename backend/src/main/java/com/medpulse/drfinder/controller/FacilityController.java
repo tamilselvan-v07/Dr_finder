@@ -6,6 +6,7 @@ import com.medpulse.drfinder.model.BloodBankStock;
 import com.medpulse.drfinder.model.Hospital;
 import com.medpulse.drfinder.service.FacilityService;
 import jakarta.validation.Valid;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -21,8 +22,20 @@ public class FacilityController {
     }
 
     @GetMapping("/hospitals")
-    public ApiResponse<List<Hospital>> listHospitals(@RequestParam(required = false) String district) {
-        return ApiResponse.ok(facilityService.getHospitals(district));
+    public ResponseEntity<ApiResponse<List<Hospital>>> listHospitals(
+            @RequestParam(required = false) String district,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "100") int size) {
+        List<Hospital> all = facilityService.getHospitals(district);
+        int safePage = Math.max(page, 0);
+        int safeSize = Math.min(Math.max(size, 1), 200);
+        int from = Math.min(safePage * safeSize, all.size());
+        int to = Math.min(from + safeSize, all.size());
+        return ResponseEntity.ok()
+                .header("X-Total-Count", String.valueOf(all.size()))
+                .header("X-Page", String.valueOf(safePage))
+                .header("X-Page-Size", String.valueOf(safeSize))
+                .body(ApiResponse.ok(all.subList(from, to)));
     }
 
     @GetMapping("/blood-banks")

@@ -1,10 +1,14 @@
 package com.medpulse.drfinder.service;
 
+import com.medpulse.drfinder.dto.admin.CreateDoctorAccountRequest;
 import com.medpulse.drfinder.dto.auth.UserDto;
 import com.medpulse.drfinder.dto.doctor.ReviewApplicationRequest;
 import com.medpulse.drfinder.exception.ResourceNotFoundException;
 import com.medpulse.drfinder.model.*;
 import com.medpulse.drfinder.repository.*;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -83,6 +87,13 @@ public class AdminService {
                 .toList();
     }
 
+    public Page<UserDto> getUsersPage(int page, int size) {
+        int safePage = Math.max(page, 0);
+        int safeSize = Math.min(Math.max(size, 1), 200);
+        return userRepository.findAll(PageRequest.of(safePage, safeSize, Sort.by("id").ascending()))
+                .map(AuthService::toDto);
+    }
+
     public Map<String, Object> getSummary() {
         Map<String, Object> summary = new LinkedHashMap<>();
         summary.put("totalUsers", userRepository.count());
@@ -95,30 +106,67 @@ public class AdminService {
         return summary;
     }
 
-    public UserDto createDoctorAccount(Map<String, String> payload) {
-        String email = payload.getOrDefault("email", "").trim().toLowerCase();
-        String password = payload.getOrDefault("password", "Doctor@123");
-        if (email.isBlank() || userRepository.existsByEmailIgnoreCase(email)) {
-            throw new IllegalArgumentException("Valid unique email is required.");
+    @Transactional
+    public UserDto createDoctorAccount(CreateDoctorAccountRequest req) {
+        String email = req.email().trim().toLowerCase();
+        String docCode = req.docCode().trim().toUpperCase();
+        if (userRepository.existsByEmailIgnoreCase(email)) {
+            throw new IllegalArgumentException("An account with this email already exists.");
         }
+
         User user = new User();
-        user.setFullName(payload.getOrDefault("doctorName", "Doctor").trim());
+        user.setFullName(req.doctorName().trim());
         user.setEmail(email);
-        user.setPasswordHash(passwordEncoder.encode(password));
+        user.setPhone(req.phone());
+        user.setPasswordHash(passwordEncoder.encode(req.password()));
         user.setRole(Role.DOCTOR);
-        user.setDistrict(payload.getOrDefault("district", "Chennai"));
-        user.setLinkedDocCode(payload.get("docCode"));
+        user.setDistrict(req.district().trim());
+        user.setLinkedDocCode(docCode);
         user.setActive(true);
-        return AuthService.toDto(userRepository.save(user));
+        User savedUser = userRepository.save(user);
+
+        if (!doctorRepository.existsByDocCodeIgnoreCase(docCode)) {
+            Doctor doc = new Doctor();
+            doc.setDocCode(docCode);
+            doc.setHprId(req.hprId() != null && !req.hprId().isBlank() ? req.hprId().trim() : "HPR_PENDING");
+            doc.setDoctorName(req.doctorName().trim());
+            doc.setQualification(req.qualification() != null && !req.qualification().isBlank() ? req.qualification().trim() : "MBBS");
+            doc.setDepartment(req.department().trim());
+            doc.setHospitalName(req.hospitalName().trim());
+            doc.setDistrict(req.district().trim());
+            doc.setCabin(req.cabin() != null && !req.cabin().isBlank() ? req.cabin().trim() : "OPD Desk");
+            doc.setStatus(DoctorStatus.IN);
+            doctorRepository.save(doc);
+        }
+
+        return AuthService.toDto(savedUser);
     }
 
-    public void resetPassword(String identifier, String newPassword) {
-        if (newPassword == null || newPassword.length() < 6) {
-            throw new IllegalArgumentException("New password must be at least 6 characters.");
+    public Role parseRoleSegment(String rolePath) {
+        if (rolePath == null) throw new IllegalArgumentException("Role segment is required.");
+        return switch (rolePath.trim().toLowerCase()) {
+            case "doctors", "doctor" -> Role.DOCTOR;
+            case "nurses", "nurse" -> Role.NURSE;
+            case "admins", "admin" -> Role.ADMIN;
+            case "patients", "patient" -> Role.PATIENT;
+            default -> throw new IllegalArgumentException("Invalid role segment: " + rolePath);
+        };
+    }
+
+    public void resetPassword(String rolePath, String identifier, String newPassword) {
+        Role expectedRole = parseRoleSegment(rolePath);
+        if (newPassword == null || newPassword.length() < 8) {
+            throw new IllegalArgumentException("New password must be at least 8 characters.");
         }
         User user = userRepository.findByEmailIgnoreCase(identifier)
                 .or(() -> userRepository.findByLinkedDocCodeIgnoreCase(identifier))
                 .orElseThrow(() -> new ResourceNotFoundException("Account not found: " + identifier));
+
+        if (user.getRole() != expectedRole) {
+            throw new IllegalArgumentException(
+                    "Account role mismatch: " + identifier + " is " + user.getRole() + ", not " + expectedRole + ".");
+        }
+
         user.setPasswordHash(passwordEncoder.encode(newPassword));
         user.setTokenVersion(user.getTokenVersion() + 1); // Immediately revoke all previously issued JWTs
         userRepository.save(user);

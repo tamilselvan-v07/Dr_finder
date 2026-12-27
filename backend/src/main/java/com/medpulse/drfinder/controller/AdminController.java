@@ -1,12 +1,15 @@
 package com.medpulse.drfinder.controller;
 
 import com.medpulse.drfinder.dto.ApiResponse;
+import com.medpulse.drfinder.dto.admin.CreateDoctorAccountRequest;
+import com.medpulse.drfinder.dto.admin.ResetPasswordRequest;
 import com.medpulse.drfinder.dto.auth.UserDto;
 import com.medpulse.drfinder.dto.doctor.ReviewApplicationRequest;
 import com.medpulse.drfinder.model.ApplicationStatus;
 import com.medpulse.drfinder.model.DoctorApplication;
 import com.medpulse.drfinder.service.AdminService;
 import jakarta.validation.Valid;
+import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -38,8 +41,15 @@ public class AdminController {
     }
 
     @GetMapping("/users")
-    public ApiResponse<List<UserDto>> listUsers() {
-        return ApiResponse.ok(adminService.getUsers());
+    public ResponseEntity<ApiResponse<List<UserDto>>> listUsers(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "50") int size) {
+        Page<UserDto> result = adminService.getUsersPage(page, size);
+        return ResponseEntity.ok()
+                .header("X-Total-Count", String.valueOf(result.getTotalElements()))
+                .header("X-Page", String.valueOf(result.getNumber()))
+                .header("X-Page-Size", String.valueOf(result.getSize()))
+                .body(ApiResponse.ok(result.getContent()));
     }
 
     @GetMapping("/summary")
@@ -48,17 +58,18 @@ public class AdminController {
     }
 
     @PostMapping("/doctors")
-    public ResponseEntity<ApiResponse<UserDto>> createDoctorAccount(@RequestBody Map<String, String> payload) {
+    public ResponseEntity<ApiResponse<UserDto>> createDoctorAccount(
+            @Valid @RequestBody CreateDoctorAccountRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(ApiResponse.ok(adminService.createDoctorAccount(payload), "Doctor account created."));
+                .body(ApiResponse.ok(adminService.createDoctorAccount(request), "Doctor account and profile created."));
     }
 
     @PostMapping("/{role}/{identifier}/reset-password")
     public ApiResponse<Void> resetPassword(
             @PathVariable String role,
             @PathVariable String identifier,
-            @RequestBody Map<String, String> payload) {
-        adminService.resetPassword(identifier, payload.get("newPassword"));
-        return ApiResponse.ok(null, "Password reset successfully.");
+            @Valid @RequestBody ResetPasswordRequest request) {
+        adminService.resetPassword(role, identifier, request.newPassword());
+        return ApiResponse.ok(null, "Password reset and active sessions revoked.");
     }
 }
